@@ -137,6 +137,7 @@ Config shape: `{ moduleInstanceId, title, description, submitLabel, notification
 3. `publish_page` — public submissions go to `POST /api/prayer-intentions/submit`
 4. Gemini moderates each submission (`GOOGLE_AI_API_KEY`); spam / non-prayer / negative-impact entries are stored as `rejected` for Admin audit; others are `approved`
 5. Review under **Admin → Prayer Intentions** (`/builder/admin/prayer-intentions`); configure prayer group emails and send weekly digests (Vercel cron Monday 15:00 UTC, or Send digest now)
+6. `export_prayer_intentions` with `dateFrom` and `dateTo` (`YYYY-MM-DD`, inclusive) returns a short-lived `downloadUrl` for an Excel workbook of intentions in that range (optional `status`: `approved` or `rejected`, optional `groupId`). Fetch `downloadUrl` to save the `.xlsx`. The link expires in about 15 minutes. The tool response does not include the file bytes.
 
 **Donation pages**
 

@@ -12,6 +12,7 @@ import * as analytics from "@/lib/cms/analytics";
 import * as search from "@/lib/cms/content-search";
 import { setMcpToolName } from "@/lib/cms/auth";
 import { MODULE_TYPES } from "@/lib/modules/registry";
+import { createPrayerIntentionsExportLink } from "@/lib/prayer-intentions/export.server";
 
 function jsonResult(data) {
   return {
@@ -866,6 +867,30 @@ export function registerMcpTools(server) {
     async ({ dateFrom, dateTo, pagePath, pageId, deviceType }) =>
       run("null", () =>
         analytics.getPageHeatmapAdmin({ dateFrom, dateTo, pagePath, pageId, deviceType }),
+      ),
+  );
+
+  server.registerTool(
+    "export_prayer_intentions",
+    {
+      description:
+        "Export prayer intentions between two dates as an Excel workbook. Returns a short-lived downloadUrl (about 15 minutes), expiresAt, filename, and rowCount. Open or fetch downloadUrl to save the .xlsx file. This tool does not return file bytes. Omit status to include both approved and rejected intentions. Columns match the admin CSV export.",
+      inputSchema: {
+        dateFrom: z.string().describe("Start date YYYY-MM-DD (inclusive)"),
+        dateTo: z.string().describe("End date YYYY-MM-DD (inclusive)"),
+        status: z
+          .enum(["approved", "rejected"])
+          .optional()
+          .describe("Omit to include both approved and rejected intentions"),
+        groupId: z
+          .string()
+          .optional()
+          .describe("Limit to intentions assigned to this prayer group id"),
+      },
+    },
+    async ({ dateFrom, dateTo, status, groupId }) =>
+      run("export_prayer_intentions", () =>
+        createPrayerIntentionsExportLink({ dateFrom, dateTo, status, groupId }),
       ),
   );
 }

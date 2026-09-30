@@ -9,6 +9,11 @@ import {
   sendPrayerIntentionsDigest,
   updatePrayerIntentionsSettingsPatch,
 } from "@/lib/prayer-intentions/digest";
+import {
+  PRAYER_INTENTION_EXPORT_HEADERS,
+  prayerIntentionToExportRow,
+} from "@/lib/prayer-intentions/list";
+import { listPrayerIntentions } from "@/lib/prayer-intentions/list.server";
 import { normalizePrayerIntentionsSettings } from "@/lib/prayer-intentions/schema";
 
 export const runtime = "nodejs";
@@ -37,77 +42,19 @@ export async function GET(request) {
     const groupIdFilter = searchParams.get("groupId")?.trim() || "";
     const dateFromRaw = searchParams.get("dateFrom")?.trim() || "";
     const dateToRaw = searchParams.get("dateTo")?.trim() || "";
-    const dateFromMs = dateFromRaw
-      ? new Date(dateFromRaw.includes("T") ? dateFromRaw : `${dateFromRaw}T00:00:00`).getTime()
-      : NaN;
-    const dateToMs = dateToRaw
-      ? new Date(dateToRaw.includes("T") ? dateToRaw : `${dateToRaw}T23:59:59.999`).getTime()
-      : NaN;
 
-    let query = db.collection(COLLECTIONS.prayerIntentions);
-    if (statusFilter === "approved" || statusFilter === "rejected") {
-      query = query.where("status", "==", statusFilter);
-    }
-
-    const snap = await query.get();
-    const intentions = snap.docs
-      .map((d) => ({ id: d.id, ...d.data() }))
-      .filter((row) => {
-        if (Number.isFinite(dateFromMs) || Number.isFinite(dateToMs)) {
-          const submittedMs = row.submittedAt ? new Date(String(row.submittedAt)).getTime() : NaN;
-          if (!Number.isFinite(submittedMs)) return false;
-          if (Number.isFinite(dateFromMs) && submittedMs < dateFromMs) return false;
-          if (Number.isFinite(dateToMs) && submittedMs > dateToMs) return false;
-        }
-        if (groupIdFilter) {
-          const ids = Array.isArray(row.groupIds)
-            ? row.groupIds.filter((id) => typeof id === "string")
-            : [];
-          // Legacy approved rows without groupIds were treated as all groups.
-          if (ids.length === 0) return row.status === "approved";
-          if (!ids.includes(groupIdFilter)) return false;
-        }
-        return true;
-      })
-      .sort((a, b) => String(b.submittedAt || "").localeCompare(String(a.submittedAt || "")));
+    const intentions = await listPrayerIntentions({
+      status: statusFilter === "approved" || statusFilter === "rejected" ? statusFilter : undefined,
+      groupId: groupIdFilter,
+      dateFrom: dateFromRaw,
+      dateTo: dateToRaw,
+    });
 
     if (searchParams.get("export") === "csv") {
       const settings = await getPrayerIntentionsSettings();
       const groupNameById = new Map(settings.groups.map((g) => [g.id, g.name]));
-      const header = [
-        "Submitted At",
-        "Status",
-        "Name",
-        "Email",
-        "Phone",
-        "IP Address",
-        "IP Country",
-        "IP City",
-        "Intention",
-        "Assigned Groups",
-        "Moderation Reason",
-        "Included In Digest At",
-      ];
-      const rows = intentions.map((row) => [
-        row.submittedAt || "",
-        row.status || "",
-        row.name || "",
-        row.email || "",
-        row.phone || "",
-        row.ipAddress || "",
-        row.ipCountry || "",
-        row.ipCity || "",
-        row.intention || "",
-        Array.isArray(row.groupIds)
-          ? row.groupIds
-              .filter((id) => typeof id === "string")
-              .map((id) => groupNameById.get(id) || id)
-              .join("; ")
-          : "",
-        row.moderation?.reason || "",
-        row.includedInDigestAt || "",
-      ]);
-      const csv = [header, ...rows]
+      const rows = intentions.map((row) => prayerIntentionToExportRow(row, groupNameById));
+      const csv = [PRAYER_INTENTION_EXPORT_HEADERS, ...rows]
         .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
         .join("\n");
 

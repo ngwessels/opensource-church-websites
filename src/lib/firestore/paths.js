@@ -10,6 +10,7 @@ export const COLLECTIONS = {
   subscriptions: "subscriptions",
   formSubmissions: "formSubmissions",
   prayerIntentions: "prayerIntentions",
+  prayerIntentionExports: "prayerIntentionExports",
   bulletins: "bulletins",
   integrations: "integrations",
   emailMessages: "emailMessages",

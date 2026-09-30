@@ -396,6 +396,7 @@ export function getBuilderCapabilities() {
           "publish_page",
           "Public submissions POST to /api/prayer-intentions/submit",
           "Review in Admin → Prayer Intentions; weekly digests go to configured prayer groups",
+          "export_prayer_intentions { dateFrom, dateTo } returns downloadUrl for an .xlsx of intentions in that inclusive YYYY-MM-DD range (optional status approved|rejected, optional groupId). Fetch downloadUrl; the link expires in about 15 minutes",
         ],
       },
       documents: {

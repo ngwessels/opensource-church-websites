@@ -1,4 +1,4 @@
-/** @typedef {'create' | 'update' | 'delete' | 'publish' | 'revert' | 'publish_all'} AuditAction */
+/** @typedef {'create' | 'update' | 'delete' | 'publish' | 'revert' | 'publish_all' | 'export'} AuditAction */
 
 /** @typedef {'ui' | 'mcp' | 'api'} AuditSource */
 
@@ -54,6 +54,7 @@ export const AUDIT_ACTIONS = /** @type {const} */ ([
   "publish",
   "revert",
   "publish_all",
+  "export",
 ]);
 
 export const AUDIT_SOURCES = /** @type {const} */ (["ui", "mcp", "api"]);

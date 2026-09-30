@@ -7,6 +7,7 @@ const nextConfig = {
   // Parent ~/package-lock.json can make Turbopack pick the wrong workspace root.
   // Pin both tracing and turbopack to this project directory.
   outputFileTracingRoot: projectRoot,
+  serverExternalPackages: ["exceljs"],
   turbopack: {
     root: projectRoot,
   },
