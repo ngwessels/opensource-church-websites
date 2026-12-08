@@ -5,6 +5,8 @@ import {
   AUDIT_SNAPSHOTS_SUBCOLLECTION,
   COLLECTIONS,
 } from "@/lib/firestore/paths";
+import { completeAuditRecord } from "@/lib/webhooks/emit";
+import { scheduleContentChangeWebhook } from "@/lib/webhooks/emit.server";
 
 import {
   getActorFromUid,
@@ -67,13 +69,13 @@ export async function recordAuditEvent(input) {
 
   if (input.batch) {
     appendAuditWritesToAdminBatch(input.batch, db, writes);
-    return eventId;
+    return completeAuditRecord(eventId, event, scheduleContentChangeWebhook);
   }
 
   const batch = db.batch();
   appendAuditWritesToAdminBatch(batch, db, writes);
   await batch.commit();
-  return eventId;
+  return completeAuditRecord(eventId, event, scheduleContentChangeWebhook);
 }
 
 /**
