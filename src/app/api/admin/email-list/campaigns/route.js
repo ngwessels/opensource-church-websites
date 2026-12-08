@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getAdminActorFromRequest } from "@/lib/cms/auth";
 import { buildBulletinCampaign } from "@/lib/email-list/bulletin-email.server";
+import { BulletinAlreadySentError } from "@/lib/email-list/bulletin-send";
 import { listCampaigns, sendCampaign, sendCampaignTest } from "@/lib/email-list/campaigns.server";
 import { normalizeCampaignKind, validateCampaignInput } from "@/lib/email-list/schema";
 import { getSubscriberStats } from "@/lib/email-list/subscribers.server";
@@ -104,6 +105,7 @@ export async function POST(request) {
           attachments: composed.attachments,
           bulletinId: composed.bulletinId,
           bulletinUrl: composed.bulletinUrl,
+          force: body.force === true,
           actor,
           auditSource: "ui",
         });
@@ -166,6 +168,16 @@ async function composeMessage(body, kind) {
 
 /** @param {unknown} err */
 function errorResponse(err) {
+  if (err instanceof BulletinAlreadySentError) {
+    return NextResponse.json(
+      {
+        error: "already_sent",
+        campaignId: err.campaignId,
+        status: err.campaignStatus,
+      },
+      { status: 409 },
+    );
+  }
   const message = err instanceof Error ? err.message : "Request failed";
   if (message === "Missing authorization" || message === "Admin access required") {
     return NextResponse.json({ error: message }, { status: 401 });

@@ -11,6 +11,10 @@ import * as documentation from "@/lib/cms/documentation";
 import * as analytics from "@/lib/cms/analytics";
 import * as search from "@/lib/cms/content-search";
 import { setMcpToolName } from "@/lib/cms/auth";
+import {
+  getBulletinEmailStatusForMcp,
+  sendBulletinEmailForMcp,
+} from "@/lib/email-list/bulletin-send.server";
 import { MODULE_TYPES } from "@/lib/modules/registry";
 import { createPrayerIntentionsExportLink } from "@/lib/prayer-intentions/export.server";
 
@@ -707,7 +711,7 @@ export function registerMcpTools(server) {
         downloadUrl: z.string(),
       },
     },
-    async (args) => run("null", () => bulletins.createBulletinAdmin(args)),
+    async (args) => run("create_bulletin", () => bulletins.createBulletinAdmin(args)),
   );
 
   server.registerTool(
@@ -716,7 +720,52 @@ export function registerMcpTools(server) {
       description: "Delete a bulletin by bulletinId",
       inputSchema: { bulletinId: z.string() },
     },
-    async ({ bulletinId }) => run("null", () => bulletins.deleteBulletinAdmin(bulletinId)),
+    async ({ bulletinId }) => run("delete_bulletin", () => bulletins.deleteBulletinAdmin(bulletinId)),
+  );
+
+  server.registerTool(
+    "send_bulletin_email",
+    {
+      description:
+        "Email a bulletin the same way Admin → Bulletins → Send does. dry_run defaults to true and returns a subject, truncated body preview, and recipientCount without sending. test_recipient sends only to that one address (a test send). A full-list send runs only when dry_run is false, test_recipient is omitted, and BULLETIN_EMAIL_MCP_LIST_SEND_ENABLED is exactly \"true\". That flag defaults off. If a campaign for this bulletin is already sending or sent, the list send returns already_sent unless force is true. Test sends and dry runs skip that guard. create_bulletin does not send email.",
+      inputSchema: {
+        bulletin_id: z.string().describe("Bulletin id to email."),
+        dry_run: z
+          .boolean()
+          .optional()
+          .describe("Default true. When true (and test_recipient is empty), send nothing and return a preview."),
+        test_recipient: z
+          .string()
+          .optional()
+          .describe("Send only to this address through the campaign test path. Skips the list and the already-sent guard."),
+        force: z
+          .boolean()
+          .optional()
+          .describe("Default false. When true, a list send proceeds even if this bulletin was already emailed."),
+      },
+    },
+    async ({ bulletin_id, dry_run, test_recipient, force }) =>
+      run("send_bulletin_email", () =>
+        sendBulletinEmailForMcp({
+          bulletinId: bulletin_id,
+          dryRun: dry_run,
+          testRecipient: test_recipient,
+          force,
+        }),
+      ),
+  );
+
+  server.registerTool(
+    "get_bulletin_email_status",
+    {
+      description:
+        "List email campaigns recorded for a bulletin, newest first. Each row has id, status, sentAt, recipientCount, and messageId when one was stored. Recipient addresses are not included.",
+      inputSchema: {
+        bulletin_id: z.string().describe("Bulletin id."),
+      },
+    },
+    async ({ bulletin_id }) =>
+      run("get_bulletin_email_status", () => getBulletinEmailStatusForMcp(bulletin_id)),
   );
 
   const adminDocumentationNoteSchema = z.object({

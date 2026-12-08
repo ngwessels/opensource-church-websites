@@ -130,6 +130,8 @@ Prefer a restricted API key (`rk_test_...`) for `STRIPE_SECRET_KEY` in developme
 
 Mailgun is configured in the app at **Builder → Admin → Email** (alias + API key), stored in `integrations/mailgun`, and read server-side only. `MAILGUN_API_KEY` / `MAILGUN_DOMAIN` / `MAILGUN_FROM` remain supported as a fallback when nothing is saved in the Builder.
 
+`BULLETIN_EMAIL_MCP_LIST_SEND_ENABLED` must be the string `true` before the MCP tool `send_bulletin_email` may email the subscriber list. Leave it unset to keep list sends disabled. Dry runs and single-address test sends do not read this flag. The admin Send button does not read it either.
+
 - `src/lib/mailgun/settings.js` — alias parsing, settings normalization, and config resolution (settings win over env). Pure and unit-tested.
 - `src/lib/mailgun/send.server.js` — the single outbound transport; records each send in `emailMessages`.
 - `src/lib/mailgun/events.js` — webhook payload normalization and the status fold (`delivered` → `opened` → `clicked`, failures win). Pure and unit-tested.

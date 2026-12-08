@@ -62,6 +62,8 @@ If the file is already on the public web, use `upload_media` with `sourceUrl` in
 **Bulletins**
 
 - `list_bulletins`, `create_bulletin`, `delete_bulletin`
+- `send_bulletin_email` — same send as the admin Send button (`buildBulletinCampaign` then `sendCampaign` / `sendCampaignTest`). Inputs: `bulletin_id` (required), `dry_run` (default `true`), `test_recipient` (optional; one address only), `force` (default `false`). A dry run returns `{ status: "dry_run", subject, body, recipientCount }` and sends nothing. `test_recipient` sends only to that address. A full-list send runs only when `dry_run` is `false`, `test_recipient` is omitted, and `BULLETIN_EMAIL_MCP_LIST_SEND_ENABLED` is exactly `true` (unset or any other value refuses with `list_send_disabled`). If a campaign for that bulletin is `sending` or `sent`, the list send returns `already_sent` with the existing campaign id and status unless `force` is `true`. Dry runs and test sends skip that guard. `create_bulletin` does not send email.
+- `get_bulletin_email_status` — campaigns for `bulletin_id` (id, status, sentAt, recipientCount, messageId when stored), newest first, with no recipient addresses.
 - Workflow: set page `pageType: "bulletins"` → `create_media_upload_link` (local PDF) or `upload_media` with `sourceUrl` (`folderId: "documents-root"`) → `create_bulletin` → `publish_page` if needed
 - Admins can also upload, preview, and delete bulletins in the builder under **Admin → Bulletins** (`/builder/admin/bulletins`), independent of the public bulletins page
 
