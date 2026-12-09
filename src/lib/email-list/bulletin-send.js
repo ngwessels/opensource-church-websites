@@ -59,6 +59,29 @@ export function bulletinSendBlock(campaigns, { force = false } = {}) {
   };
 }
 
+/**
+ * Admin copy for a 409 already_sent campaign response.
+ * @param {unknown} status
+ * @returns {string}
+ */
+export function alreadyEmailedBulletinMessage(status) {
+  const label = typeof status === "string" && status.trim() ? status.trim() : "unknown";
+  return `This bulletin was already emailed (status: ${label}). It was not sent again.`;
+}
+
+/**
+ * @param {unknown} body
+ * @param {string} fallback
+ * @returns {string}
+ */
+export function campaignSendErrorMessage(body, fallback) {
+  if (body && typeof body === "object" && "error" in body && body.error === "already_sent") {
+    const status = "status" in body ? body.status : undefined;
+    return alreadyEmailedBulletinMessage(status);
+  }
+  return fallback;
+}
+
 export class BulletinAlreadySentError extends Error {
   /**
    * @param {{ campaignId: string, campaignStatus: string }} info

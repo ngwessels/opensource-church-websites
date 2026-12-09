@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { adminSectionHref } from "@/lib/builder/navigation";
 import { getBulletinLabel } from "@/lib/bulletins/schema";
+import { campaignSendErrorMessage } from "@/lib/email-list/bulletin-send";
 
 /**
  * Offered right after a bulletin upload: email it to the parish list with an
@@ -56,7 +57,11 @@ export function BulletinEmailPrompt({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Could not send the bulletin.");
+      if (!res.ok) {
+        throw new Error(
+          campaignSendErrorMessage(data, data.error || "Could not send the bulletin."),
+        );
+      }
       setResult(
         `Sent to ${data.campaign.sentCount} of ${data.campaign.recipientCount} subscriber(s).`,
       );

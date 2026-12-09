@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 
-import { completeAuditRecord, signContentWebhook, verifyWebhookSignature, buildContentWebhookPayload } from "./emit.js";
+import { commitThenNotify, completeAuditRecord, deferAuditWebhook, signContentWebhook, verifyWebhookSignature, buildContentWebhookPayload } from "./emit.js";
 import { deliverContentChangeWebhook, scheduleContentChangeWebhook, shouldRetryWebhookStatus } from "./emit.server.js";
 
 const SECRET = "test-webhook-secret";
@@ -264,5 +264,39 @@ describe("content webhook delivery", () => {
     assert.equal(logged.includes(SECRET), false);
     assert.equal(logged.includes("pii-email"), false);
     assert.match(logged, /delivery failed/);
+  });
+});
+
+describe("audit webhook after commit", () => {
+  it("does not fire when the batch commit fails", async () => {
+    let fired = 0;
+    const pending = deferAuditWebhook("audit_batch", auditEvent, () => {
+      fired += 1;
+    });
+
+    await assert.rejects(
+      () =>
+        commitThenNotify(async () => {
+          throw new Error("commit failed");
+        }, pending),
+      /commit failed/,
+    );
+    assert.equal(fired, 0);
+    assert.equal(typeof pending.afterCommit, "function");
+  });
+
+  it("fires only after a successful commit", async () => {
+    /** @type {string[]} */
+    const seen = [];
+    const pending = deferAuditWebhook("audit_batch", auditEvent, () => {
+      seen.push("notify");
+    });
+
+    const eventId = await commitThenNotify(async () => {
+      seen.push("commit");
+    }, pending);
+
+    assert.deepEqual(seen, ["commit", "notify"]);
+    assert.equal(eventId, "audit_batch");
   });
 });

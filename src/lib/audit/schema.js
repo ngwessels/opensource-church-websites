@@ -1,6 +1,6 @@
 /** @typedef {'create' | 'update' | 'delete' | 'publish' | 'revert' | 'publish_all' | 'export'} AuditAction */
 
-/** @typedef {'ui' | 'mcp' | 'api'} AuditSource */
+/** @typedef {'ui' | 'mcp' | 'api' | 'public'} AuditSource */
 
 /**
  * @typedef {'page' | 'module' | 'site_config' | 'nav' | 'media' | 'bulletin' | 'user' | 'admin_documentation' | 'donation_page' | 'form_submission' | 'prayer_intention' | 'email_integration' | 'email_subscriber' | 'email_campaign'} AuditResourceType
@@ -57,7 +57,7 @@ export const AUDIT_ACTIONS = /** @type {const} */ ([
   "export",
 ]);
 
-export const AUDIT_SOURCES = /** @type {const} */ (["ui", "mcp", "api"]);
+export const AUDIT_SOURCES = /** @type {const} */ (["ui", "mcp", "api", "public"]);
 
 export const AUDIT_RESOURCE_TYPES = /** @type {const} */ ([
   "page",

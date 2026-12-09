@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { publicPrayerIntentionSubmittedAudit } from "@/lib/audit/public-events";
+import { recordAuditEvent } from "@/lib/audit/record.server";
 import { getFirebaseAdminFirestore } from "@/lib/firebase/admin";
 import { COLLECTIONS } from "@/lib/firestore/paths";
 import { sendFormNotification } from "@/lib/mailgun/client";
@@ -115,6 +117,8 @@ export async function POST(request) {
         console.error("[prayer-intentions/submit] failed to mark moderation unavailable:", updateErr);
       }
     }
+
+    await recordAuditEvent(publicPrayerIntentionSubmittedAudit(intentionId));
 
     if (status === "approved" && config.notificationEmails.length > 0) {
       const groupNames = settings.groups

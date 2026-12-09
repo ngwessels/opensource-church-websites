@@ -2,6 +2,7 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 
+import { publicUnsubscribeAudit } from "@/lib/audit/public-events";
 import { recordAuditEvent } from "@/lib/audit/record.server";
 import { getFirebaseAdminFirestore } from "@/lib/firebase/admin";
 import { COLLECTIONS } from "@/lib/firestore/paths";
@@ -317,6 +318,7 @@ export async function unsubscribeByToken(token) {
 
   const timestamp = now();
   await doc.ref.update({ status: "unsubscribed", unsubscribedAt: timestamp, updatedAt: timestamp });
+  await recordAuditEvent(publicUnsubscribeAudit(doc.id));
 
   return { ok: true, email: subscriber.email, alreadyUnsubscribed: false };
 }

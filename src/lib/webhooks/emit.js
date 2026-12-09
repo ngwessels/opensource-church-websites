@@ -156,3 +156,31 @@ export function completeAuditRecord(eventId, auditEvent, notify) {
   }
   return eventId;
 }
+
+/**
+ * Hold the webhook until the caller has committed the shared batch.
+ * `afterCommit` is the only path that notifies.
+ * @param {string} eventId
+ * @param {object} auditEvent
+ * @param {(auditEvent: object) => unknown} [notify]
+ * @returns {{ eventId: string, afterCommit: () => string }}
+ */
+export function deferAuditWebhook(eventId, auditEvent, notify) {
+  return {
+    eventId,
+    afterCommit() {
+      return completeAuditRecord(eventId, auditEvent, notify);
+    },
+  };
+}
+
+/**
+ * Run `commit` first. The webhook hook runs only when commit resolves.
+ * @param {() => Promise<unknown>} commit
+ * @param {{ afterCommit: () => string }} pending
+ * @returns {Promise<string>}
+ */
+export async function commitThenNotify(commit, pending) {
+  await commit();
+  return pending.afterCommit();
+}
