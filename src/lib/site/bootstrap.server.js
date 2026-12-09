@@ -4,6 +4,7 @@ import { getFirebaseAdminFirestore } from "@/lib/firebase/admin";
 import { syncUserRoleClaim } from "@/lib/firebase/sync-role-claim";
 import { COLLECTIONS, SITE_CONFIG_ID } from "@/lib/firestore/paths";
 import { normalizeUserRole } from "@/lib/auth/roles";
+import { observeAuditInput, recordObservedAudit } from "@/lib/audit/public-events";
 import { buildSiteBootstrapData, buildUserProfileData } from "@/lib/site/bootstrap-data";
 
 /** @param {string} uid @param {import("@/types/firestore").UserRole} role */
@@ -79,9 +80,12 @@ export async function ensureUserProfileServer(user) {
   return { role: "admin", bootstrapped };
 }
 
-/** @returns {Promise<boolean>} */
-export async function ensureSiteBootstrappedServer() {
-  const db = getFirebaseAdminFirestore();
+/**
+ * @param {{ db?: import("firebase-admin/firestore").Firestore, recordAudit?: (input: ReturnType<typeof observeAuditInput>) => Promise<unknown> }} [options]
+ * @returns {Promise<boolean>}
+ */
+export async function ensureSiteBootstrappedServer(options = {}) {
+  const db = options.db ?? getFirebaseAdminFirestore();
   if (!db) throw new Error("Firebase Admin is not configured");
 
   const siteRef = db.collection(COLLECTIONS.site).doc(SITE_CONFIG_ID);
@@ -102,5 +106,9 @@ export async function ensureSiteBootstrappedServer() {
   }
 
   await batch.commit();
+  await recordObservedAudit(
+    observeAuditInput("create", "site_bootstrap", SITE_CONFIG_ID, "system"),
+    options.recordAudit,
+  );
   return true;
 }

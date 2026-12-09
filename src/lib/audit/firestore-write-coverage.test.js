@@ -9,6 +9,7 @@ const ROOTS = ["src/app/api", "src/lib"];
 const WRITE_RE = /\.(?:set|update|add|delete)\(|batch\.commit\b/;
 const AUDIT_MARKERS = [
   "recordAuditEvent",
+  "recordObservedAudit",
   "runAuditedMutation",
   "auditedUpdateDoc",
   "auditedSetDoc",

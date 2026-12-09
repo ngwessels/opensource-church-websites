@@ -1,5 +1,6 @@
 import "server-only";
 
+import { observeAuditInput, recordObservedAudit } from "@/lib/audit/public-events";
 import { canAccessDonorPortal, isAdminRole, isFinanceRole, normalizeUserRole } from "@/lib/auth/roles";
 import { linkDonorRecordsByEmail, collectStripeCustomerIdsForEmail } from "@/lib/donors/link.server";
 import { getFirebaseAdminFirestore } from "@/lib/firebase/admin";
@@ -23,13 +24,23 @@ async function ensureRoleClaim(uid, role) {
 }
 
 /**
+ * @param {string} uid
+ * @param {import("@/lib/audit/schema.js").AuditAction} action
+ * @param {(input: ReturnType<typeof observeAuditInput>) => Promise<unknown>} [recordAudit]
+ */
+function auditDonorProfile(uid, action, recordAudit) {
+  return recordObservedAudit(observeAuditInput(action, "donor", uid, "system"), recordAudit);
+}
+
+/**
  * Ensure a Firestore donor profile exists and link past giving records by email.
  *
  * @param {{ uid: string, email?: string, displayName?: string }} user
+ * @param {{ db?: import("firebase-admin/firestore").Firestore, recordAudit?: (input: ReturnType<typeof observeAuditInput>) => Promise<unknown> }} [options]
  * @returns {Promise<{ role: import("@/types/firestore").UserRole, linked: boolean }>}
  */
-export async function ensureDonorProfileServer(user) {
-  const db = getFirebaseAdminFirestore();
+export async function ensureDonorProfileServer(user, options = {}) {
+  const db = options.db ?? getFirebaseAdminFirestore();
   if (!db) throw new Error("Firebase Admin is not configured");
 
   const userRef = db.collection(COLLECTIONS.users).doc(user.uid);
@@ -57,6 +68,7 @@ export async function ensureDonorProfileServer(user) {
         },
         { merge: true },
       );
+      await auditDonorProfile(user.uid, "update", options.recordAudit);
     }
 
     await ensureRoleClaim(user.uid, role);
@@ -92,6 +104,7 @@ export async function ensureDonorProfileServer(user) {
       if (legacy.id !== user.uid) {
         await legacy.ref.delete();
       }
+      await auditDonorProfile(user.uid, "update", options.recordAudit);
 
       if (user.email) {
         await linkDonorRecordsByEmail(db, user.uid, user.email);
@@ -108,6 +121,7 @@ export async function ensureDonorProfileServer(user) {
 
   const profile = buildDonorProfileData(user, stripeCustomerIds);
   await userRef.set(profile);
+  await auditDonorProfile(user.uid, "create", options.recordAudit);
 
   if (user.email) {
     await linkDonorRecordsByEmail(db, user.uid, user.email, stripeCustomerIds);

@@ -26,6 +26,10 @@ const RESOURCE_COLLECTIONS = {
   email_integration: "integrations",
   email_subscriber: "emailSubscribers",
   email_campaign: "emailCampaigns",
+  donation: "donations",
+  donor: "users",
+  donation_subscription: "subscriptions",
+  site_bootstrap: "site",
 };
 
 /**
