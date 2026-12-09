@@ -62,3 +62,56 @@ export async function recordPublicAudit(record, input, log = console.error) {
     log(`[audit] public ${type} event was not recorded`);
   }
 }
+
+/**
+ * Observe-only audit for Stripe and first-run system writes.
+ * Payload is the doc id, resource type, action, and source. Actor uid is the source sentinel.
+ * @param {AuditAction} action
+ * @param {AuditResourceType} resourceType
+ * @param {string} id
+ * @param {'stripe' | 'system'} source
+ */
+export function observeAuditInput(action, resourceType, id, source) {
+  const docId = String(id || "").trim();
+  if (!docId) {
+    throw new Error("Observed audit id is required");
+  }
+  if (source !== "stripe" && source !== "system") {
+    throw new Error("Observed audit source is required");
+  }
+
+  return {
+    action,
+    actor: { uid: source },
+    source,
+    resource: { type: resourceType, id: docId },
+    summary: `${action} ${resourceType}`,
+  };
+}
+
+/**
+ * The caller's write already finished. An audit failure must not change the result.
+ * The log line names the source and resource type only.
+ * @param {ReturnType<typeof observeAuditInput>} input
+ * @param {(input: ReturnType<typeof observeAuditInput>) => Promise<unknown>} [record]
+ * @param {(message: string) => void} [log]
+ */
+export async function recordObservedAudit(input, record, log = console.error) {
+  try {
+    const write = record ?? (await loadRecordAuditEvent());
+    await write(input);
+  } catch {
+    const source =
+      input && (input.source === "stripe" || input.source === "system") ? input.source : "system";
+    const type =
+      input && input.resource && typeof input.resource.type === "string"
+        ? input.resource.type
+        : "unknown";
+    log(`[audit] ${source} ${type} event was not recorded`);
+  }
+}
+
+async function loadRecordAuditEvent() {
+  const { recordAuditEvent } = await import("./record.server.js");
+  return recordAuditEvent;
+}

@@ -1,3 +1,4 @@
+import { observeAuditInput, recordObservedAudit } from "../audit/public-events.js";
 import { COLLECTIONS } from "../firestore/paths.js";
 import { stripUndefined } from "../firestore/serialize.js";
 import { normalizeDonorEmail } from "../donors/email.js";
@@ -72,7 +73,8 @@ export function buildSubscriptionRecord(subscription, options = {}) {
 /**
  * @param {import("firebase-admin/firestore").Firestore} db
  * @param {import("stripe").Stripe.Subscription} subscription
- * @param {{ donorUid?: string, donorEmail?: string }} [options]
+ * @param {{ donorUid?: string, donorEmail?: string, recordAudit?: false | ((input: ReturnType<typeof observeAuditInput>) => Promise<unknown>) }} [options]
+ *   `recordAudit: false` skips the per-document event. Bulk syncs set this and emit one summary.
  */
 export async function upsertSubscriptionFromStripe(db, subscription, options = {}) {
   const record = buildSubscriptionRecord(subscription, options);
@@ -80,6 +82,12 @@ export async function upsertSubscriptionFromStripe(db, subscription, options = {
     .collection(COLLECTIONS.subscriptions)
     .doc(subscription.id)
     .set(record, { merge: true });
+  if (options.recordAudit !== false) {
+    await recordObservedAudit(
+      observeAuditInput("update", "donation_subscription", subscription.id, "stripe"),
+      options.recordAudit,
+    );
+  }
   return record;
 }
 

@@ -7,33 +7,9 @@
  * @type {Record<string, string>}
  */
 export const UNAUDITED_FIRESTORE_WRITE_ALLOWLIST = {
-  // Batch 2: client first-run site documents.
+  // Client SDK bootstrap. The server first-run path records its own audit event.
   "src/lib/site/bootstrap.js":
-    "Batch 2: client first-run site documents, not a later content edit.",
-  // Batch 2: server first-run site documents.
-  "src/lib/site/bootstrap.server.js":
-    "Batch 2: server first-run site documents, not a later content edit.",
-  // Batch 2: donor profile created at signup, same bootstrap family.
-  "src/lib/site/donor-bootstrap.server.js":
-    "Batch 2: donor profile bootstrap on signup, not a CMS content edit.",
-  // Batch 2: Stripe webhook donation persistence.
-  "src/lib/donations/stripe-webhook.js":
-    "Batch 2: Stripe webhook writes donation and subscription documents.",
-  // Batch 2: donation sync. The match here is a Set, not a Firestore write.
-  "src/lib/donations/stripe-sync.js":
-    "Batch 2: donation sync. Pattern match is a Set, not a Firestore write.",
-  // Batch 2: subscription documents written while syncing or cancelling a gift.
-  "src/lib/donations/subscription-sync.js":
-    "Batch 2: subscription upsert used by donation sync and donor cancel.",
-  // Batch 2: links donations to a donor after sync.
-  "src/lib/donors/link.js":
-    "Batch 2: donation-sync writes that attach donor ids to gifts.",
-  // Batch 2: imports a donor's Stripe subscriptions.
-  "src/lib/donors/sync-subscriptions.js":
-    "Batch 2: donation sync writes a donor's imported subscriptions.",
-  // Batch 2: donor cancel calls the Stripe API. Firestore follows in subscription-sync.
-  "src/lib/stripe/subscriptions.js":
-    "Batch 2: donor cancel updates the Stripe subscription, not CMS content.",
+    "Client-side Firestore first-run site documents. The browser SDK writes these docs; the server path records the audit.",
 
   // Internal: page-view analytics, not CMS content.
   "src/lib/analytics/collect.js":

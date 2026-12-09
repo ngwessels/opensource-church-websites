@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto";
+
+import { observeAuditInput, recordObservedAudit } from "../audit/public-events.js";
 import { COLLECTIONS } from "../firestore/paths.js";
 import { normalizeDonorEmail } from "./email.js";
 
@@ -87,9 +90,10 @@ async function querySubscriptionsByValues(db, field, values) {
  * @param {string} uid
  * @param {string} email
  * @param {string[]} [existingCustomerIds]
+ * @param {(input: ReturnType<typeof observeAuditInput>) => Promise<unknown>} [recordAudit]
  * @returns {Promise<string[]>}
  */
-export async function linkDonorRecordsByEmail(db, uid, email, existingCustomerIds = []) {
+export async function linkDonorRecordsByEmail(db, uid, email, existingCustomerIds = [], recordAudit) {
   const normalized = normalizeDonorEmail(email);
   if (!normalized) return existingCustomerIds;
 
@@ -182,6 +186,11 @@ export async function linkDonorRecordsByEmail(db, uid, email, existingCustomerId
 
   if (writes > 0) {
     await batch.commit();
+    // One summary for the batch. The linked gifts and subscriptions are not listed.
+    await recordObservedAudit(
+      observeAuditInput("update", "donor", `donor-link:${randomUUID()}`, "system"),
+      recordAudit,
+    );
   }
 
   return mergedIds;

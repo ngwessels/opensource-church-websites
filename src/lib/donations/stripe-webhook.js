@@ -1,3 +1,4 @@
+import { observeAuditInput, recordObservedAudit } from "../audit/public-events.js";
 import { normalizeDonorEmail } from "../donors/email.js";
 import { stripUndefined } from "../firestore/serialize.js";
 import { getStripe } from "../stripe/server.js";
@@ -155,6 +156,7 @@ export async function persistDonationFromCheckoutSession(db, session, stripeClie
     await upsertSubscriptionFromStripe(db, subscription, {
       donorUid,
       donorEmail: donorEmailNormalized,
+      recordAudit: false,
     });
   }
 }
@@ -575,6 +577,7 @@ export async function persistDonationFromInvoice(db, stripe, invoice) {
   await upsertSubscriptionFromStripe(db, subscription, {
     donorUid,
     donorEmail: donorEmailNormalized,
+    recordAudit: false,
   });
 
   return { persisted: true };
@@ -619,6 +622,7 @@ export async function persistSubscriptionLifecycleEvent(db, stripe, subscription
   await upsertSubscriptionFromStripe(db, subscription, {
     ...(donorUid ? { donorUid } : {}),
     donorEmail,
+    recordAudit: false,
   });
 }
 
@@ -640,32 +644,67 @@ export async function persistInvoicePaymentFailed(db, invoice) {
 }
 
 /**
+ * One event per document this webhook actually wrote. Duplicates and ignored events skip this.
+ * @param {(input: ReturnType<typeof observeAuditInput>) => Promise<unknown>} [recordAudit]
+ * @param {import("../audit/schema.js").AuditAction} action
+ * @param {import("../audit/schema.js").AuditResourceType} resourceType
+ * @param {string | undefined} id
+ */
+function auditWebhookWrite(recordAudit, action, resourceType, id) {
+  if (!id) return Promise.resolve();
+  return recordObservedAudit(observeAuditInput(action, resourceType, id, "stripe"), recordAudit);
+}
+
+/**
  * @param {import("firebase-admin/firestore").Firestore} db
  * @param {import("stripe").Stripe} stripe
  * @param {import("stripe").Stripe.Event} event
+ * @param {{ recordAudit?: (input: ReturnType<typeof observeAuditInput>) => Promise<unknown> }} [options]
  * @returns {Promise<{ handled: boolean, persisted?: boolean, reason?: string, id?: string }>}
  */
-export async function handleStripeWebhookEvent(db, stripe, event) {
+export async function handleStripeWebhookEvent(db, stripe, event, options = {}) {
+  const recordAudit = options.recordAudit;
   switch (event.type) {
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded": {
       const session = /** @type {import("stripe").Stripe.Checkout.Session} */ (event.data.object);
       await persistDonationFromCheckoutSession(db, session, stripe);
+      await auditWebhookWrite(recordAudit, "create", "donation", session.id);
+      const subscriptionId =
+        typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
+      if (subscriptionId) {
+        await auditWebhookWrite(recordAudit, "update", "donation_subscription", subscriptionId);
+      }
       return { handled: true, persisted: true, id: session.id };
     }
     case "charge.succeeded": {
       const charge = /** @type {import("stripe").Stripe.Charge} */ (event.data.object);
       const result = await persistChargeOrCheckoutDonation(db, stripe, charge);
+      if (result.persisted && result.id) {
+        await auditWebhookWrite(recordAudit, "create", "donation", result.id);
+      }
       return { handled: true, ...result };
     }
     case "payment_intent.succeeded": {
       const paymentIntent = /** @type {import("stripe").Stripe.PaymentIntent} */ (event.data.object);
       const result = await persistDonationFromPaymentIntent(db, stripe, paymentIntent);
+      if (result.persisted && result.id) {
+        await auditWebhookWrite(recordAudit, "create", "donation", result.id);
+      }
       return { handled: true, ...result };
     }
     case "invoice.paid": {
       const invoice = /** @type {import("stripe").Stripe.Invoice} */ (event.data.object);
       const result = await persistDonationFromInvoice(db, stripe, invoice);
+      if (result.persisted) {
+        await auditWebhookWrite(recordAudit, "create", "donation", invoice.id);
+        await auditWebhookWrite(
+          recordAudit,
+          "update",
+          "donation_subscription",
+          getInvoiceSubscriptionId(invoice),
+        );
+      }
       return { handled: true, ...result };
     }
     case "customer.subscription.created":
@@ -673,11 +712,16 @@ export async function handleStripeWebhookEvent(db, stripe, event) {
     case "customer.subscription.deleted": {
       const subscription = /** @type {import("stripe").Stripe.Subscription} */ (event.data.object);
       await persistSubscriptionLifecycleEvent(db, stripe, subscription);
+      await auditWebhookWrite(recordAudit, "update", "donation_subscription", subscription.id);
       return { handled: true, persisted: true, id: subscription.id };
     }
     case "invoice.payment_failed": {
       const invoice = /** @type {import("stripe").Stripe.Invoice} */ (event.data.object);
+      const subscriptionId = getInvoiceSubscriptionId(invoice);
       await persistInvoicePaymentFailed(db, invoice);
+      if (subscriptionId) {
+        await auditWebhookWrite(recordAudit, "update", "donation_subscription", subscriptionId);
+      }
       return { handled: true, persisted: true };
     }
     default:

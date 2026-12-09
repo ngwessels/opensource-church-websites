@@ -1,22 +1,27 @@
 import "server-only";
 
+import { observeAuditInput, recordObservedAudit } from "@/lib/audit/public-events";
 import { getStripe } from "@/lib/stripe/server";
 
 /**
  * @param {string} subscriptionId
- * @param {{ atPeriodEnd?: boolean }} [options]
+ * @param {{ atPeriodEnd?: boolean, stripeClient?: import("stripe").Stripe, recordAudit?: (input: ReturnType<typeof observeAuditInput>) => Promise<unknown> }} [options]
  */
 export async function cancelDonorSubscription(subscriptionId, options = {}) {
-  const stripe = getStripe();
+  const stripe = options.stripeClient ?? getStripe();
   const atPeriodEnd = options.atPeriodEnd !== false;
 
-  if (atPeriodEnd) {
-    return stripe.subscriptions.update(subscriptionId, {
-      cancel_at_period_end: true,
-    });
-  }
+  const updated = atPeriodEnd
+    ? await stripe.subscriptions.update(subscriptionId, {
+        cancel_at_period_end: true,
+      })
+    : await stripe.subscriptions.cancel(subscriptionId);
 
-  return stripe.subscriptions.cancel(subscriptionId);
+  await recordObservedAudit(
+    observeAuditInput("update", "donation_subscription", subscriptionId, "stripe"),
+    options.recordAudit,
+  );
+  return updated;
 }
 
 /**

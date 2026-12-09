@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto";
+
+import { observeAuditInput, recordObservedAudit } from "../audit/public-events.js";
 import {
   persistDonationFromCharge,
   persistDonationFromCheckoutSession,
@@ -85,7 +88,7 @@ async function importCheckoutSession(db, stripe, session, bucket, knownPaymentIn
  *
  * @param {import("firebase-admin/firestore").Firestore} db
  * @param {import("stripe").Stripe} stripe
- * @param {{ lookbackDays?: number }} [options]
+ * @param {{ lookbackDays?: number, recordAudit?: (input: ReturnType<typeof observeAuditInput>) => Promise<unknown> }} [options]
  */
 export async function syncDonationsFromStripe(db, stripe, options = {}) {
   const createdGte = resolveCreatedGte(options.lookbackDays);
@@ -198,6 +201,12 @@ export async function syncDonationsFromStripe(db, stripe, options = {}) {
     invoiceStartingAfter = page.data[page.data.length - 1]?.id;
     if (!invoiceStartingAfter) break;
   }
+
+  // One summary for the run. Per-gift events would fan out to every Checkout, charge, and renewal.
+  await recordObservedAudit(
+    observeAuditInput("update", "donation", `donation-sync:${randomUUID()}`, "stripe"),
+    options.recordAudit,
+  );
 
   return summary;
 }
