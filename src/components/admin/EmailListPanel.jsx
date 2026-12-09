@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAuth } from "@/hooks/useAuth";
+import { campaignSendErrorMessage } from "@/lib/email-list/bulletin-send";
 import { campaignStatusLabel, formatBytes, subscriberStatusLabel } from "@/lib/email-list/schema";
 import { emailStatusLabel, headlineDeliveryCounts } from "@/lib/mailgun/events";
 import { cn } from "@/lib/utils";
@@ -304,7 +305,9 @@ export function EmailListPanel({ onOpenSettings }) {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Send failed.");
+      if (!res.ok) {
+        throw new Error(campaignSendErrorMessage(data, data.error || "Send failed."));
+      }
 
       if (action === "send_test") {
         return `Test sent to ${data.to}.`;

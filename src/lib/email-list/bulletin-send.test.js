@@ -4,7 +4,9 @@ import { describe, it } from "node:test";
 
 import {
   BULLETIN_EMAIL_LIST_SEND_ENV,
+  alreadyEmailedBulletinMessage,
   bulletinSendBlock,
+  campaignSendErrorMessage,
   isBulletinListSendEnabled,
   runBulletinEmailSend,
   summarizeBulletinCampaigns,
@@ -228,5 +230,22 @@ describe("bulletin email MCP send", () => {
     }
     assert.equal(src.includes('run("null", () => bulletins.createBulletinAdmin'), false);
     assert.equal(src.includes('run("null", () => bulletins.deleteBulletinAdmin'), false);
+  });
+});
+
+describe("already sent bulletin message", () => {
+  it("maps a 409 already_sent body to the admin message", () => {
+    assert.equal(
+      alreadyEmailedBulletinMessage("sent"),
+      "This bulletin was already emailed (status: sent). It was not sent again.",
+    );
+    assert.equal(
+      campaignSendErrorMessage(
+        { error: "already_sent", campaignId: "campaign_1", status: "sending" },
+        "Send failed.",
+      ),
+      "This bulletin was already emailed (status: sending). It was not sent again.",
+    );
+    assert.equal(campaignSendErrorMessage({ error: "Mailgun is not connected." }, "Send failed."), "Send failed.");
   });
 });
