@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 /**
  * Audit inputs for unauthenticated public writes.
  * The actor has no account. The payload is ids, type, action, and source only.
@@ -63,12 +65,49 @@ export async function recordPublicAudit(record, input, log = console.error) {
   }
 }
 
+const OPAQUE_RESOURCE_TYPES = new Set(["donation", "donor", "donation_subscription"]);
+
+/** Stripe object ids and any id that embeds one. Random sync run ids do not match. */
+const STRIPE_OBJECT_ID = /(?:^|[^a-z])(?:cs|pi|in|sub|ch|cus|prod|si|evt|py|src|pm|price)_/i;
+
+/**
+ * Stable public ref. Callers pass the Firestore doc id; the webhook never sees it when it is opaque.
+ * @param {string} resourceType
+ * @param {string} docId
+ */
+export function opaqueAuditDocRef(resourceType, docId) {
+  return createHash("sha256").update(`${resourceType}:${docId}`).digest("hex").slice(0, 24);
+}
+
+/**
+ * @param {string} docId
+ */
+function isRandomRunId(docId) {
+  return (
+    /^(?:donation-sync|subscription-sync|donor-link):[0-9a-f-]{8,}$/i.test(docId) &&
+    !STRIPE_OBJECT_ID.test(docId)
+  );
+}
+
+/**
+ * @param {'stripe' | 'system'} source
+ * @param {string} resourceType
+ * @param {string} docId
+ */
+function auditResourceId(source, resourceType, docId) {
+  if (isRandomRunId(docId)) return docId;
+  if (source === "stripe" || OPAQUE_RESOURCE_TYPES.has(resourceType)) {
+    return opaqueAuditDocRef(resourceType, docId);
+  }
+  return docId;
+}
+
 /**
  * Observe-only audit for Stripe and first-run system writes.
- * Payload is the doc id, resource type, action, and source. Actor uid is the source sentinel.
+ * Stripe-backed ids are replaced with a stable opaque ref before the object is returned.
  * @param {AuditAction} action
  * @param {AuditResourceType} resourceType
- * @param {string} id
+ * @param {string} id Firestore doc id, or a random run id for a bulk summary
  * @param {'stripe' | 'system'} source
  */
 export function observeAuditInput(action, resourceType, id, source) {
@@ -84,7 +123,7 @@ export function observeAuditInput(action, resourceType, id, source) {
     action,
     actor: { uid: source },
     source,
-    resource: { type: resourceType, id: docId },
+    resource: { type: resourceType, id: auditResourceId(source, resourceType, docId) },
     summary: `${action} ${resourceType}`,
   };
 }

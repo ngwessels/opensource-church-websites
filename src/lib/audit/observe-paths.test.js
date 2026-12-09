@@ -7,7 +7,7 @@ register("./test-alias-hook.js", import.meta.url);
 
 const { buildAuditEventRecord } = await import("./schema.js");
 const { buildContentWebhookPayload } = await import("../webhooks/emit.js");
-const { observeAuditInput, recordObservedAudit } = await import("./public-events.js");
+const { observeAuditInput, opaqueAuditDocRef, recordObservedAudit } = await import("./public-events.js");
 const { handleStripeWebhookEvent } = await import("../donations/stripe-webhook.js");
 const { syncDonationsFromStripe } = await import("../donations/stripe-sync.js");
 const { upsertSubscriptionFromStripe } = await import("../donations/subscription-sync.js");
@@ -153,8 +153,45 @@ describe("observed audit inputs", () => {
     }
     assert.equal(samples[0].source, "stripe");
     assert.equal(samples[0].actor.uid, "stripe");
+    assert.equal(samples[0].resource.id, opaqueAuditDocRef("donation", "donation_doc"));
     assert.equal(samples[3].source, "system");
     assert.equal(samples[3].resource.type, "site_bootstrap");
+    assert.equal(samples[3].resource.id, "config");
+  });
+
+  it("replaces Stripe doc ids with a stable 24-char ref", () => {
+    const cases = [
+      ["donation", "cs_live_guest"],
+      ["donation", "pi_secret"],
+      ["donation", "in_secret"],
+      ["donation_subscription", "sub_secret"],
+      ["donation", "ch_secret"],
+    ];
+    for (const [resourceType, docId] of cases) {
+      const first = observeAuditInput("create", /** @type {import("./schema.js").AuditResourceType} */ (resourceType), docId, "stripe");
+      const second = observeAuditInput("update", /** @type {import("./schema.js").AuditResourceType} */ (resourceType), docId, "stripe");
+      assert.equal(first.resource.id, second.resource.id);
+      assert.equal(first.resource.id, opaqueAuditDocRef(resourceType, docId));
+      assert.equal(first.resource.id.length, 24);
+      const event = buildAuditEventRecord({
+        id: "audit_observe",
+        action: first.action,
+        actor: first.actor,
+        source: first.source,
+        resource: first.resource,
+        summary: first.summary,
+      });
+      const payload = buildContentWebhookPayload(event, { deliveryId: "wh_observe" });
+      const serialized = `${JSON.stringify(first)}${JSON.stringify(payload)}`;
+      for (const prefix of ["cs_", "pi_", "in_", "sub_", "ch_"]) {
+        assert.equal(serialized.includes(prefix), false, prefix);
+      }
+      assert.equal(serialized.includes(docId), false, docId);
+    }
+
+    const runId = "donation-sync:11111111-1111-1111-1111-111111111111";
+    const summary = observeAuditInput("update", "donation", runId, "stripe");
+    assert.equal(summary.resource.id, runId);
   });
 
   it("drops a thrown audit error", async () => {
@@ -228,7 +265,23 @@ describe("stripe webhook audit", () => {
     assert.equal(inputs.length, 1);
     assertAuditKeys(/** @type {Record<string, unknown>} */ (inputs[0]));
     assert.equal(/** @type {{ resource: { id: string, type: string } }} */ (inputs[0]).resource.type, "donation");
-    assert.equal(/** @type {{ resource: { id: string } }} */ (inputs[0]).resource.id, "cs_live_guest");
+    assert.equal(
+      /** @type {{ resource: { id: string } }} */ (inputs[0]).resource.id,
+      opaqueAuditDocRef("donation", "cs_live_guest"),
+    );
+    const event = buildAuditEventRecord({
+      id: "audit_checkout",
+      action: /** @type {import("./schema.js").AuditAction} */ (inputs[0].action),
+      actor: /** @type {import("./schema.js").AuditActor} */ (inputs[0].actor),
+      source: /** @type {import("./schema.js").AuditSource} */ (inputs[0].source),
+      resource: /** @type {import("./schema.js").AuditResource} */ (inputs[0].resource),
+      summary: String(inputs[0].summary),
+    });
+    const payloadText = JSON.stringify(buildContentWebhookPayload(event, { deliveryId: "wh_checkout" }));
+    for (const secret of ["cs_live_guest", "pi_secret", "cus_secret", "guest@example.com"]) {
+      assert.equal(JSON.stringify(inputs[0]).includes(secret), false, secret);
+      assert.equal(payloadText.includes(secret), false, secret);
+    }
 
     const duplicate = await handleStripeWebhookEvent(
       /** @type {import("firebase-admin/firestore").Firestore} */ (db),

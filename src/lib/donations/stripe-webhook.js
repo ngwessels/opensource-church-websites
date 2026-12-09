@@ -85,6 +85,7 @@ export function getInvoiceSubscriptionMetadata(invoice) {
  * @param {import("firebase-admin/firestore").Firestore} db
  * @param {import("stripe").Stripe.Checkout.Session} session
  * @param {import("stripe").Stripe} [stripeClient]
+ * @returns {Promise<{ id: string }>} id of the donation document written
  */
 export async function persistDonationFromCheckoutSession(db, session, stripeClient) {
   const frequency = session.metadata?.frequency ?? "once";
@@ -118,7 +119,8 @@ export async function persistDonationFromCheckoutSession(db, session, stripeClie
       ? new Date(session.created * 1000).toISOString()
       : new Date().toISOString();
 
-  await setDonationDoc(db, session.id, {
+  const donationDocId = session.id;
+  await setDonationDoc(db, donationDocId, {
     amountCents,
     currency: session.currency ?? "usd",
     frequency,
@@ -159,6 +161,8 @@ export async function persistDonationFromCheckoutSession(db, session, stripeClie
       recordAudit: false,
     });
   }
+
+  return { id: donationDocId };
 }
 
 /**
@@ -334,13 +338,13 @@ export async function persistChargeOrCheckoutDonation(db, stripe, charge, option
       ) {
         try {
           const existing = await db.collection("donations").doc(session.id).get();
-          await persistDonationFromCheckoutSession(db, session, stripe);
+          const written = await persistDonationFromCheckoutSession(db, session, stripe);
           options.knownPaymentIntentIds?.add(session.id);
           options.knownPaymentIntentIds?.add(paymentIntentId);
           return {
             persisted: !existing.exists,
             reason: existing.exists ? "duplicate" : undefined,
-            id: session.id,
+            id: written.id,
           };
         } catch {
           // Guest Checkout writes used to throw; Charge persist is the fallback.
@@ -668,8 +672,8 @@ export async function handleStripeWebhookEvent(db, stripe, event, options = {}) 
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded": {
       const session = /** @type {import("stripe").Stripe.Checkout.Session} */ (event.data.object);
-      await persistDonationFromCheckoutSession(db, session, stripe);
-      await auditWebhookWrite(recordAudit, "create", "donation", session.id);
+      const written = await persistDonationFromCheckoutSession(db, session, stripe);
+      await auditWebhookWrite(recordAudit, "create", "donation", written.id);
       const subscriptionId =
         typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
       if (subscriptionId) {
