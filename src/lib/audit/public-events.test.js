@@ -9,6 +9,7 @@ import {
   publicFormSubmissionAudit,
   publicPrayerIntentionSubmittedAudit,
   publicUnsubscribeAudit,
+  recordPublicAudit,
 } from "./public-events.js";
 
 const PII_MARKERS = [
@@ -69,7 +70,10 @@ describe("public audit events", () => {
     assert.equal(input.resource.type, "prayer_intention");
     assertPublicAuditShape(input, "intention_1");
     const source = readFileSync("src/app/api/prayer-intentions/submit/route.js", "utf8");
-    assert.match(source, /recordAuditEvent\(\s*publicPrayerIntentionSubmittedAudit\(intentionId\)\s*\)/);
+    assert.match(
+      source,
+      /recordPublicAudit\(\s*recordAuditEvent,\s*publicPrayerIntentionSubmittedAudit\(intentionId\)\s*\)/,
+    );
     assert.equal(source.includes("recordAuditEvent({\n"), false);
   });
 
@@ -79,7 +83,10 @@ describe("public audit events", () => {
     assert.equal(input.resource.type, "form_submission");
     assertPublicAuditShape(input, "submission_1");
     const source = readFileSync("src/app/api/forms/submit/route.js", "utf8");
-    assert.match(source, /recordAuditEvent\(\s*publicFormSubmissionAudit\(submissionId\)\s*\)/);
+    assert.match(
+      source,
+      /recordPublicAudit\(\s*recordAuditEvent,\s*publicFormSubmissionAudit\(submissionId\)\s*\)/,
+    );
   });
 
   it("records an unsubscribe with the subscriber id only", () => {
@@ -88,8 +95,32 @@ describe("public audit events", () => {
     assert.equal(input.resource.type, "email_subscriber");
     assertPublicAuditShape(input, "subscriber_1");
     const source = readFileSync("src/lib/email-list/subscribers.server.js", "utf8");
-    assert.match(source, /recordAuditEvent\(\s*publicUnsubscribeAudit\(doc\.id\)\s*\)/);
+    assert.match(
+      source,
+      /recordPublicAudit\(\s*recordAuditEvent,\s*publicUnsubscribeAudit\(doc\.id\)\s*\)/,
+    );
     const call = source.slice(source.indexOf("publicUnsubscribeAudit"));
     assert.equal(call.slice(0, 400).includes("subscriber.email"), false);
+  });
+
+  it("does not fail the public path when the audit write throws", async () => {
+    /** @type {string[]} */
+    const logs = [];
+    const input = publicPrayerIntentionSubmittedAudit("intention_1");
+    let settled = false;
+
+    await recordPublicAudit(
+      async () => {
+        throw new Error("firestore down intention_1 pii-contact");
+      },
+      input,
+      (message) => logs.push(message),
+    );
+    settled = true;
+
+    assert.equal(settled, true);
+    assert.deepEqual(logs, ["[audit] public prayer_intention event was not recorded"]);
+    assert.equal(logs[0].includes("intention_1"), false);
+    assert.equal(logs[0].includes("pii-contact"), false);
   });
 });

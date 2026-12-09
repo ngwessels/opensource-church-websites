@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { publicPrayerIntentionSubmittedAudit } from "@/lib/audit/public-events";
+import { publicPrayerIntentionSubmittedAudit, recordPublicAudit } from "@/lib/audit/public-events";
 import { recordAuditEvent } from "@/lib/audit/record.server";
 import { getFirebaseAdminFirestore } from "@/lib/firebase/admin";
 import { COLLECTIONS } from "@/lib/firestore/paths";
@@ -118,7 +118,7 @@ export async function POST(request) {
       }
     }
 
-    await recordAuditEvent(publicPrayerIntentionSubmittedAudit(intentionId));
+    await recordPublicAudit(recordAuditEvent, publicPrayerIntentionSubmittedAudit(intentionId));
 
     if (status === "approved" && config.notificationEmails.length > 0) {
       const groupNames = settings.groups
