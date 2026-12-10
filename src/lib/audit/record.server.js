@@ -1,10 +1,9 @@
 import "server-only";
 
 import { getFirebaseAdminFirestore } from "@/lib/firebase/admin";
-import {
-  AUDIT_SNAPSHOTS_SUBCOLLECTION,
-  COLLECTIONS,
-} from "@/lib/firestore/paths";
+import { AUDIT_SNAPSHOTS_SUBCOLLECTION } from "@/lib/firestore/paths";
+import { commitThenNotify, deferAuditWebhook } from "@/lib/webhooks/emit";
+import { scheduleContentChangeWebhook } from "@/lib/webhooks/emit.server";
 
 import {
   getActorFromUid,
@@ -33,7 +32,10 @@ import { buildAuditWrites } from "./build-writes.js";
  * @param {unknown} [input.before]
  * @param {unknown} [input.after]
  * @param {import('firebase-admin/firestore').WriteBatch} [input.batch]
- * @returns {Promise<string | null>}
+ *   When set, audit writes are appended to this batch and the webhook is NOT
+ *   scheduled. Commit with `commitThenNotify(() => batch.commit(), result)` so a
+ *   failed commit does not notify. The return value is `{ eventId, afterCommit }`.
+ * @returns {Promise<string | null | { eventId: string, afterCommit: () => string }>}
  */
 export async function recordAuditEvent(input) {
   const actor = await resolveServerActor(input.actor);
@@ -48,7 +50,7 @@ export async function recordAuditEvent(input) {
     ? { ...input.resource, toolName: input.resource.toolName ?? toolName }
     : input.resource;
 
-  const { eventId, writes } = buildAuditWrites({
+  const { eventId, event, writes } = buildAuditWrites({
     action: input.action,
     actor,
     source,
@@ -65,15 +67,16 @@ export async function recordAuditEvent(input) {
     return null;
   }
 
+  const pending = deferAuditWebhook(eventId, event, scheduleContentChangeWebhook);
+
   if (input.batch) {
     appendAuditWritesToAdminBatch(input.batch, db, writes);
-    return eventId;
+    return pending;
   }
 
   const batch = db.batch();
   appendAuditWritesToAdminBatch(batch, db, writes);
-  await batch.commit();
-  return eventId;
+  return commitThenNotify(() => batch.commit(), pending);
 }
 
 /**

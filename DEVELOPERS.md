@@ -40,6 +40,39 @@ Copy [`.env.example`](.env.example) to `.env.local` and fill in values.
 | `NEXT_PUBLIC_RECAPTCHA_*`, `RECAPTCHA_SECRET_KEY` | No | Bot protection |
 | `MCP_OAUTH_COOKIE_SECRET` | No | Cursor MCP OAuth login |
 | `CRON_SECRET` | No | Vercel cron auth for `/api/cron/*` routes |
+| `CONTENT_WEBHOOK_URL` | No | Outbound content-change webhook. If this or the secret is empty, nothing is sent |
+| `CONTENT_WEBHOOK_SECRET` | No | HMAC key for `CONTENT_WEBHOOK_URL`. Name only; do not commit the value |
+
+## Content-change webhooks
+
+`recordAuditEvent` notifies `CONTENT_WEBHOOK_URL` after an audit event is stored. Delivery is fire-and-forget: failures are logged without the signing secret or the request body, and they do not fail the audited write. There is no per-site settings override; each deployment is single-tenant and reads only these two environment variables. A settings-doc override can be added later.
+
+The JSON body is an allowlist: `id`, `type` (`content.<entity>.<action>`), `entity`, `collection`, `docId`, `action`, `source` (`ui`, `mcp`, or `api`), optional `toolName`, `occurredAt`, and `actorUid`. Document bodies, names, and email addresses are not included.
+
+Headers:
+
+| Header | Value |
+|--------|--------|
+| `Content-Type` | `application/json` |
+| `X-Church-Webhook-Timestamp` | Unix time in seconds |
+| `X-Church-Webhook-Signature` | `v1=<hex>` HMAC-SHA256 of `${timestamp}.${rawBody}` using `CONTENT_WEBHOOK_SECRET` |
+| `X-Church-Webhook-Id` | Delivery id, stable across retries |
+
+Receivers should reject timestamps older or newer than 300 seconds and compare the signature with a timing-safe equality check. `verifyWebhookSignature` in `src/lib/webhooks/emit.js` does both.
+
+```js
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+function verify(secret, timestamp, rawBody, signature) {
+  const age = Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp));
+  if (!Number.isFinite(Number(timestamp)) || age > 300) return false;
+  const expected = `v1=${createHmac("sha256", secret).update(`${timestamp}.${rawBody}`).digest("hex")}`;
+  const actual = Buffer.from(signature);
+  const expectedBuf = Buffer.from(expected);
+  if (actual.length !== expectedBuf.length) return false;
+  return timingSafeEqual(actual, expectedBuf);
+}
+```
 
 ## Firebase setup (local / advanced)
 
@@ -129,6 +162,8 @@ Prefer a restricted API key (`rk_test_...`) for `STRIPE_SECRET_KEY` in developme
 ## Mailgun (optional email)
 
 Mailgun is configured in the app at **Builder → Admin → Email** (alias + API key), stored in `integrations/mailgun`, and read server-side only. `MAILGUN_API_KEY` / `MAILGUN_DOMAIN` / `MAILGUN_FROM` remain supported as a fallback when nothing is saved in the Builder.
+
+`BULLETIN_EMAIL_MCP_LIST_SEND_ENABLED` must be the string `true` before the MCP tool `send_bulletin_email` may email the subscriber list. Leave it unset to keep list sends disabled. Dry runs and single-address test sends do not read this flag. The admin Send button does not read it either.
 
 - `src/lib/mailgun/settings.js` — alias parsing, settings normalization, and config resolution (settings win over env). Pure and unit-tested.
 - `src/lib/mailgun/send.server.js` — the single outbound transport; records each send in `emailMessages`.

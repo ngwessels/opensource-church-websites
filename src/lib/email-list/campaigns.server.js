@@ -7,6 +7,7 @@ import { fetchAttachment, sendMailgunBatch } from "@/lib/mailgun/bulk.server";
 import { getMailgunConfig } from "@/lib/mailgun/settings.server";
 import { getSiteBaseUrl } from "@/lib/seo/site-url";
 
+import { BulletinAlreadySentError, bulletinSendBlock } from "./bulletin-send";
 import { renderCampaignEmail, sanitizeEmailHtml } from "./html.js";
 import {
   buildUnsubscribeUrl,
@@ -84,6 +85,23 @@ export async function listCampaigns({ limit = 25 } = {}) {
     .limit(limit)
     .get();
   return snap.docs.map((doc) => ({ id: doc.id, ...normalizeCampaign(doc.data()) }));
+}
+
+/**
+ * Campaigns recorded for one bulletin, newest first. Does not include subscriber addresses.
+ *
+ * @param {string} bulletinId
+ * @returns {Promise<Array<EmailCampaign & { id: string }>>}
+ */
+export async function listBulletinCampaigns(bulletinId) {
+  const id = String(bulletinId || "").trim();
+  if (!id) return [];
+
+  const db = getDb();
+  const snap = await db.collection(COLLECTIONS.emailCampaigns).where("bulletinId", "==", id).get();
+  return snap.docs
+    .map((doc) => ({ id: doc.id, ...normalizeCampaign(doc.data()) }))
+    .sort((a, b) => String(b.sentAt).localeCompare(String(a.sentAt)));
 }
 
 /**
@@ -172,6 +190,7 @@ export async function sendCampaignTest({ to, subject, bodyHtml, attachments = []
  *   attachments?: EmailCampaignAttachment[],
  *   bulletinId?: string,
  *   bulletinUrl?: string,
+ *   force?: boolean,
  *   actor?: AuditActor,
  *   auditSource?: AuditSource,
  * }} input
@@ -184,9 +203,18 @@ export async function sendCampaign({
   attachments = [],
   bulletinId = "",
   bulletinUrl = "",
+  force = false,
   actor,
   auditSource,
 }) {
+  const bulletinKey = String(bulletinId || "").trim();
+  if (bulletinKey) {
+    const block = bulletinSendBlock(await listBulletinCampaigns(bulletinKey), { force });
+    if (block) {
+      throw new BulletinAlreadySentError(block);
+    }
+  }
+
   const config = await getMailgunConfig();
   if (!config.configured) {
     throw new Error("Mailgun is not configured. Connect it under Admin → Email to send email.");

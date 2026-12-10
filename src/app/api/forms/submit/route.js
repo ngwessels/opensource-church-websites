@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { publicFormSubmissionAudit, recordPublicAudit } from "@/lib/audit/public-events";
+import { recordAuditEvent } from "@/lib/audit/record.server";
 import { findPublishedFormByFormId } from "@/lib/forms/lookup";
 import { formatSubmissionForDisplay, validateSubmission } from "@/lib/forms/schema";
 import { uploadFormFile } from "@/lib/forms/upload";
@@ -109,6 +111,8 @@ export async function POST(request) {
       submittedAt,
       read: false,
     });
+
+    await recordPublicAudit(recordAuditEvent, publicFormSubmissionAudit(submissionId));
 
     const displayRows = formatSubmissionForDisplay(config, storedValues);
 

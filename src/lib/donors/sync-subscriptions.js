@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto";
+
+import { observeAuditInput, recordObservedAudit } from "../audit/public-events.js";
 import { COLLECTIONS } from "../firestore/paths.js";
 import { normalizeDonorEmail } from "./email.js";
 import { collectStripeCustomerIdsForEmail } from "./link.js";
@@ -39,7 +42,7 @@ async function listSubscriptionsForCustomer(stripe, customerId) {
  *
  * @param {import("firebase-admin/firestore").Firestore} db
  * @param {import("stripe").Stripe} stripe
- * @param {{ uid: string, email?: string, stripeCustomerIds?: string[] }} options
+ * @param {{ uid: string, email?: string, stripeCustomerIds?: string[], recordAudit?: (input: ReturnType<typeof observeAuditInput>) => Promise<unknown> }} options
  */
 export async function syncDonorSubscriptionsFromStripe(db, stripe, options) {
   const { uid, email } = options;
@@ -73,6 +76,7 @@ export async function syncDonorSubscriptionsFromStripe(db, stripe, options) {
       const record = await upsertSubscriptionFromStripe(db, subscription, {
         donorUid: uid,
         donorEmail: normalized,
+        recordAudit: false,
       });
       records.push({ id: subscription.id, ...record });
     }
@@ -98,6 +102,7 @@ export async function syncDonorSubscriptionsFromStripe(db, stripe, options) {
         const record = await upsertSubscriptionFromStripe(db, subscription, {
           donorUid: uid,
           donorEmail: normalized,
+          recordAudit: false,
         });
         records.push({ id: subscription.id, ...record });
         knownSubscriptionIds.add(subscription.id);
@@ -122,6 +127,12 @@ export async function syncDonorSubscriptionsFromStripe(db, stripe, options) {
   );
 
   records.sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+
+  // One summary for every subscription imported in this pass.
+  await recordObservedAudit(
+    observeAuditInput("update", "donation_subscription", `subscription-sync:${randomUUID()}`, "stripe"),
+    options.recordAudit,
+  );
 
   return {
     subscriptions: records,
