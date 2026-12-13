@@ -313,6 +313,7 @@ export function PageContent({
     return (
       <div id="background">
         {features}
+        <div className="site-content-band">
         <div
           id="core"
           className={`flex flex-col gap-8 py-8 ${coreClass} ${marginClass} ${
@@ -331,6 +332,7 @@ export function PageContent({
             })}
           </div>
         </div>
+        </div>
       </div>
     );
   }
@@ -338,6 +340,7 @@ export function PageContent({
   return (
     <div>
       {features}
+      <div className="site-content-band">
       <div
         className={`py-8 ${coreClass} ${marginClass}`}
         style={responsiveStyle}
@@ -349,6 +352,7 @@ export function PageContent({
               : `grid gap-8 ${columnsClass}`,
           gridStyle: columnsStyle,
         })}
+      </div>
       </div>
     </div>
   );

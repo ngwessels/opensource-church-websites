@@ -16,10 +16,12 @@ export function resolveHeaderStyles(headerConfig, design) {
   const styles = { ...DEFAULT_HEADER_STYLES, ...headerConfig?.styles };
   const colors = design?.colors || {};
   const fonts = design?.fonts || {};
+  const typography = design?.tokens?.typography || {};
   const headerTone = design?.structure?.headerTone || "dark";
   const isLight = headerTone === "light";
   const lightBg = colors.background || design?.tokens?.colors?.background || "#ffffff";
   const lightText = colors.text || design?.tokens?.colors?.text || "#18181b";
+  const compactTitle = Boolean(typography.titleSize);
 
   return {
     headerBackground:
@@ -36,9 +38,12 @@ export function resolveHeaderStyles(headerConfig, design) {
     titleFont: styles.titleFont || fonts.heading || "Georgia, serif",
     taglineFont: styles.taglineFont || fonts.body || "Arial, sans-serif",
     navFont: styles.navFont || fonts.body || "Arial, sans-serif",
-    titleFontWeight: styles.titleFontWeight || "700",
-    titleFontSize: styles.titleFontSize || "",
-    navFontSize: styles.navFontSize || "",
+    titleFontWeight:
+      headerConfig?.styles?.titleFontWeight ||
+      (compactTitle ? typography.headingWeight || "400" : styles.titleFontWeight || "700"),
+    titleFontSize:
+      headerConfig?.styles?.titleFontSize || typography.titleSize || "",
+    navFontSize: headerConfig?.styles?.navFontSize || typography.navSize || "",
   };
 }
 

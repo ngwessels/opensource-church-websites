@@ -2,6 +2,7 @@
 
 import { filterNavTreeForDisplay } from "@/lib/sitemap/tree";
 import { resolveDesignTheme } from "@/lib/design/themes";
+import { usesInlineHeaderNav } from "@/lib/design/themes/templates";
 import { inlineMobileNavRowClass } from "@/lib/pages/viewports";
 import { resolveHeaderStyles } from "@/lib/site/header-styles";
 import { cn } from "@/lib/utils";
@@ -23,13 +24,16 @@ export function SiteHeader({
   previewViewport = null,
 }) {
   const headerConfig = siteConfig?.headerConfig || {};
-  const { structure } = resolveDesignTheme(siteConfig?.design);
+  const { structure, tokens } = resolveDesignTheme(siteConfig?.design);
   const headerStyles = resolveHeaderStyles(headerConfig, {
     ...siteConfig?.design,
     structure,
+    tokens,
+    colors: { ...tokens.colors, ...siteConfig?.design?.colors },
+    fonts: { ...tokens.fonts, ...siteConfig?.design?.fonts },
   });
   const displayNavTree = filterNavTreeForDisplay(navTree);
-  const isInlineNav = headerVariant === "inlineNav";
+  const isInlineNav = usesInlineHeaderNav(headerVariant);
 
   const sharedProps = {
     siteConfig,

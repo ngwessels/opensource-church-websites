@@ -1,11 +1,12 @@
-/** @typedef {"centeredBanner"|"logoLeftStack"|"inlineNav"|"minimalBar"|"heroBand"|"lightLogoLeft"|"lightCentered"} HeaderVariant */
-/** @typedef {"barBelow"|"inlineHeader"|"underlineTabs"|"pillTabs"|"minimalText"} NavVariant */
-/** @typedef {"lightColumns"|"darkBand"|"minimalCenter"|"accentBar"} FooterVariant */
-/** @typedef {"classic"|"card"|"flatBar"|"bordered"} ModuleVariant */
-/** @typedef {"inline"|"utilityBar"|"boxedCta"} QuickLinksVariant */
+/** @typedef {"centeredBanner"|"logoLeftStack"|"inlineNav"|"minimalBar"|"heroBand"|"lightLogoLeft"|"lightCentered"|"logoInlineNav"} HeaderVariant */
+/** @typedef {"barBelow"|"inlineHeader"|"underlineTabs"|"pillTabs"|"minimalText"|"headerFill"} NavVariant */
+/** @typedef {"lightColumns"|"darkBand"|"minimalCenter"|"accentBar"|"lightSplit"} FooterVariant */
+/** @typedef {"classic"|"card"|"flatBar"|"bordered"|"accentPanel"} ModuleVariant */
+/** @typedef {"inline"|"utilityBar"|"boxedCta"|"headerEnd"} QuickLinksVariant */
 /** @typedef {"slideshow"|"tileGrid"|"none"} FeaturesVariant */
 /** @typedef {"bottomGradient"|"centered"|"overlayBoxLeft"} HeroCaptionVariant */
 /** @typedef {"dark"|"light"} HeaderTone */
+/** @typedef {"none"|"primaryFill"} ContentBandVariant */
 
 /**
  * @typedef {Object} ThemeStructure
@@ -17,15 +18,16 @@
  * @property {FeaturesVariant} featuresVariant
  * @property {HeroCaptionVariant} heroCaptionVariant
  * @property {HeaderTone} headerTone
+ * @property {ContentBandVariant} contentBandVariant
  */
 
 /**
  * @typedef {Object} ThemeTokens
- * @property {{ primary: string, secondary: string, accent: string, background?: string, surface?: string, text?: string }} colors
+ * @property {{ primary: string, secondary: string, accent: string, background?: string, surface?: string, text?: string, highlight?: string }} colors
  * @property {{ heading: string, body: string, nav?: string }} fonts
- * @property {{ titleSize?: string, navUppercase?: boolean, headingWeight?: string, letterSpacing?: string }} typography
+ * @property {{ titleSize?: string, navSize?: string, navUppercase?: boolean, headingWeight?: string, letterSpacing?: string }} typography
  * @property {{ contentMaxWidth?: string, headerPaddingY?: string }} spacing
- * @property {{ moduleRadius?: string, buttonRadius?: string, moduleShadow?: string }} shape
+ * @property {{ moduleRadius?: string, buttonRadius?: string, moduleShadow?: string, logoShape?: "circle"|"square" }} shape
  */
 
 /** @type {ThemeTokens} */
@@ -45,6 +47,7 @@ export const DEFAULT_TOKENS = {
   },
   typography: {
     titleSize: "",
+    navSize: "",
     navUppercase: false,
     headingWeight: "700",
     letterSpacing: "",
@@ -57,6 +60,7 @@ export const DEFAULT_TOKENS = {
     moduleRadius: "0.5rem",
     buttonRadius: "0.375rem",
     moduleShadow: "0 1px 3px rgb(0 0 0 / 0.08)",
+    logoShape: "circle",
   },
 };
 
@@ -70,14 +74,21 @@ export const DEFAULT_STRUCTURE = {
   featuresVariant: "slideshow",
   heroCaptionVariant: "bottomGradient",
   headerTone: "dark",
+  contentBandVariant: "none",
 };
+
+/** Header variants that put desktop nav in the title row and a hamburger below `md`. */
+export function usesInlineHeaderNav(headerVariant) {
+  return headerVariant === "inlineNav" || headerVariant === "logoInlineNav";
+}
 
 /** Derive legacy layout.header / layout.nav from structure for backward compat. */
 export function structureToLegacyLayout(structure = DEFAULT_STRUCTURE) {
   const header =
     structure.headerVariant === "logoLeftStack" ||
     structure.headerVariant === "inlineNav" ||
-    structure.headerVariant === "lightLogoLeft"
+    structure.headerVariant === "lightLogoLeft" ||
+    structure.headerVariant === "logoInlineNav"
       ? "logoLeft"
       : "centered";
   const nav =
@@ -133,7 +144,10 @@ export function tokensToCssVars(tokens) {
     "--site-title-size": t.typography.titleSize || "",
     "--site-heading-weight": t.typography.headingWeight || "700",
     "--site-letter-spacing": t.typography.letterSpacing || "",
+    "--site-nav-size": t.typography.navSize || "",
     "--site-nav-uppercase": t.typography.navUppercase ? "uppercase" : "none",
+    "--site-highlight": t.colors.highlight || t.colors.surface || "#ffffff",
+    "--site-logo-radius": t.shape.logoShape === "square" ? "0" : "9999px",
     "--site-content-max": t.spacing.contentMaxWidth || "72rem",
     "--site-header-py": t.spacing.headerPaddingY || "2rem",
     "--site-module-radius": t.shape.moduleRadius || "0.5rem",

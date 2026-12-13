@@ -89,6 +89,7 @@ export function PublicSite({
         data-features-variant={structure.featuresVariant}
         data-hero-caption-variant={structure.heroCaptionVariant}
         data-header-tone={structure.headerTone}
+        data-content-band-variant={structure.contentBandVariant || "none"}
         data-nav-uppercase={tokens.typography.navUppercase ? "true" : "false"}
         data-header-layout={headerLayout}
         data-nav-style={navStyle}

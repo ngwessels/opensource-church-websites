@@ -4,7 +4,7 @@ export const FEATURES_REGION_ID = "features";
 export const SIDEBAR_REGION_ID = "sidebar";
 export const DEFAULT_CONTENT_COLUMNS = 1;
 export const DEFAULT_MAX_MODULES_PER_REGION = 10;
-export const MAX_FEATURES_MODULES = 1;
+export const MAX_FEATURES_MODULES = 2;
 
 const CONTENT_COLUMN_TYPES = new Set([
   "text",
@@ -312,14 +312,13 @@ export function hasFeaturesModule(page) {
 
 /** @deprecated Use hasFeaturesModule */
 export function hasFeaturesSlideshow(page) {
-  const mod = getRegionModules(page, FEATURES_REGION_ID)[0];
-  return mod?.type === "slideshow";
+  return getRegionModules(page, FEATURES_REGION_ID).some((mod) => mod.type === "slideshow");
 }
 
 /** Whether the hero slideshow section is available in the editor (optional). */
 export function isHeroSlideshowEnabled(page) {
-  const mod = getRegionModules(page, FEATURES_REGION_ID)[0];
-  if (mod?.type === "slideshow") return true;
-  if (mod?.type === "feature_tiles") return false;
+  const mods = getRegionModules(page, FEATURES_REGION_ID);
+  if (mods.some((mod) => mod.type === "slideshow")) return true;
+  if (mods.length >= MAX_FEATURES_MODULES) return false;
   return page?.heroSlideshowEnabled !== false;
 }

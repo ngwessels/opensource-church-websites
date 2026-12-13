@@ -170,7 +170,7 @@ export function getBuilderCapabilities() {
     layouts: ["default", "full-width", "sidebar-left", "sidebar-right"],
     regions: {
       content: "content-N columns",
-      features: "slideshow or feature_tiles (max 1 module)",
+      features: "slideshow and/or feature_tiles (max 2 modules)",
       sidebar: "sidebar layouts only",
     },
     socialMedia: {
@@ -511,14 +511,15 @@ export function getBuilderCapabilities() {
       },
     },
     designStructure: {
-      headerVariant: "centeredBanner | logoLeftStack | inlineNav | minimalBar | heroBand | lightLogoLeft | lightCentered",
-      navVariant: "barBelow | inlineHeader | underlineTabs | pillTabs | minimalText",
-      footerVariant: "lightColumns | darkBand | minimalCenter | accentBar",
-      moduleVariant: "classic | card | flatBar | bordered",
-      quickLinksVariant: "inline | utilityBar | boxedCta",
+      headerVariant: "centeredBanner | logoLeftStack | inlineNav | minimalBar | heroBand | lightLogoLeft | lightCentered | logoInlineNav",
+      navVariant: "barBelow | inlineHeader | underlineTabs | pillTabs | minimalText | headerFill",
+      footerVariant: "lightColumns | darkBand | minimalCenter | accentBar | lightSplit",
+      moduleVariant: "classic | card | flatBar | bordered | accentPanel",
+      quickLinksVariant: "inline | utilityBar | boxedCta | headerEnd",
       featuresVariant: "slideshow | tileGrid | none",
       heroCaptionVariant: "bottomGradient | centered | overlayBoxLeft",
       headerTone: "dark | light",
+      contentBandVariant: "none | primaryFill",
     },
   };
 }

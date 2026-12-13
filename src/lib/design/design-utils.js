@@ -15,6 +15,7 @@ const STRUCTURE_KEYS = [
   "featuresVariant",
   "heroCaptionVariant",
   "headerTone",
+  "contentBandVariant",
 ];
 
 /**

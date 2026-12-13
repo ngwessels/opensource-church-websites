@@ -14,6 +14,7 @@ const FOOTER_CLASS = {
   darkBand: "site-footer--darkBand",
   minimalCenter: "site-footer--minimalCenter",
   accentBar: "site-footer--accentBar",
+  lightSplit: "site-footer--lightSplit",
 };
 
 function FooterLink({ href, label, linkStyle, editing }) {

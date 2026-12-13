@@ -21,7 +21,7 @@ export function HeaderBrand({
       } ${compact ? "min-w-0 flex-1" : ""}`}
     >
       {showLogo && (
-        <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full bg-white/10">
+        <div className="site-header-logo relative h-20 w-20 shrink-0 overflow-hidden rounded-full bg-white/10">
           <Image src={logoUrl} alt="" fill className="object-cover" unoptimized />
         </div>
       )}

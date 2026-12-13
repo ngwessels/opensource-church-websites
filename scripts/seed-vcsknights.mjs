@@ -19,6 +19,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
 const PROJECT_ID = "vcs-knights-site";
 const DUMP_PATH = join(ROOT, "data", "vcsknights-seed.json");
+const LOGO =
+  "https://files.ecatholic.com/22300/pictures/2023/10/New_Logo-removebg-preview.png?t=1698667444000";
 const HERO =
   "https://files.ecatholic.com/22300/pictures/2022/2/IMG_20220128_135216.jpg?t=1644864569000";
 const CAMPUS_IMG =
@@ -402,40 +404,41 @@ export function buildVcsKnightsSeed() {
     },
     design: {
       themeId: "knights",
-      colors: { primary: "#7f1d1d", secondary: "#ffffff", accent: "#991b1b" },
+      colors: { primary: "#611921", secondary: "#ffffff", accent: "#611921" },
       fonts: {
         heading: "var(--font-theme-tenor)",
         body: "var(--font-theme-work)",
       },
-      layout: { header: "logoLeft", nav: "solid" },
+      layout: { header: "logoLeft", nav: "transparent" },
       structure: {
-        headerVariant: "lightLogoLeft",
-        navVariant: "underlineTabs",
-        footerVariant: "lightColumns",
-        moduleVariant: "classic",
+        headerVariant: "logoInlineNav",
+        navVariant: "headerFill",
+        footerVariant: "lightSplit",
+        moduleVariant: "accentPanel",
         quickLinksVariant: "boxedCta",
         featuresVariant: "tileGrid",
         heroCaptionVariant: "centered",
         headerTone: "light",
+        contentBandVariant: "primaryFill",
       },
     },
     headerConfig: {
       showTagline: true,
-      showLogo: false,
-      logoUrl: "",
+      showLogo: true,
+      logoUrl: LOGO,
       layout: "logoLeft",
       styles: {
         headerBackground: "#ffffff",
         navBackground: "transparent",
-        titleColor: "#1c1917",
-        taglineColor: "rgba(24, 24, 27, 0.72)",
-        navTextColor: "#1c1917",
+        titleColor: "#393c3e",
+        taglineColor: "#393c3e",
+        navTextColor: "#393c3e",
         titleFont: "var(--font-theme-tenor)",
         taglineFont: "var(--font-theme-work)",
         navFont: "var(--font-theme-work)",
         titleFontWeight: "400",
-        titleFontSize: "",
-        navFontSize: "",
+        titleFontSize: "20px",
+        navFontSize: "16px",
       },
     },
     socialMedia: {
@@ -447,15 +450,18 @@ export function buildVcsKnightsSeed() {
       text: "Visitation Catholic School · Forest Grove, Oregon",
       styles: {},
       columns: [
-        { title: "Contact", html: ADDRESS_HTML },
+        { title: "FIND US HERE.....", html: ADDRESS_HTML },
         {
-          title: "Quick Links",
-          source: "quickLinks",
+          title: "DOCUMENTS & FORMS",
           links: [
-            { label: "Admissions", href: "/admissions" },
-            { label: "Contact Us", href: "/contact-us" },
-            { label: "SchoolSpeak", href: SCHOOLSPEAK },
-            { label: "Our Parish", href: PARISH_URL },
+            { label: "Washington County Immunization Rates", href: "/admissions" },
+            { label: "New Student Application", href: "/admissions" },
+            { label: "Preschool Student Contract 2026-27", href: "/preschool" },
+            { label: "K-8 Student Contract 2026-2027", href: "/admissions" },
+            { label: "Tuition Schedule", href: "/tuition" },
+            { label: "Academic Calendar 2026-27", href: "/calendar" },
+            { label: "Immunization Rates Preschool", href: "/preschool" },
+            { label: "Immunization Rates K-8", href: "/admissions" },
           ],
         },
       ],
@@ -488,25 +494,6 @@ export function buildVcsKnightsSeed() {
       modules: [
         {
           id: mid(),
-          type: "slideshow",
-          region: "features",
-          order: 0,
-          config: {
-            slides: [
-              {
-                src: HERO,
-                alt: "Visitation Catholic School campus",
-                title: "Visitation Catholic School",
-                subtitle: "Educating students Pre-K through 8th grade",
-                ctaLabel: "Visiting VCS",
-                ctaHref: "/visiting-vcs",
-                objectPositionByViewport: { mobile: "center", tablet: "center", desktop: "center" },
-              },
-            ],
-          },
-        },
-        {
-          id: mid(),
           type: "feature_tiles",
           region: "features",
           order: 0,
@@ -516,6 +503,25 @@ export function buildVcsKnightsSeed() {
               { label: "Our Parish", href: PARISH_URL, imageSrc: CAMPUS_IMG },
               { label: "Lower the Ceiling", href: "/capital-campaign", imageSrc: CAMPUS_IMG },
               { label: "Admissions & Forms", href: "/admissions", imageSrc: HERO },
+            ],
+          },
+        },
+        {
+          id: mid(),
+          type: "slideshow",
+          region: "features",
+          order: 1,
+          config: {
+            slides: [
+              {
+                src: HERO,
+                alt: "Visitation Catholic School campus",
+                title: "Visitation Catholic School",
+                subtitle: "Educating students Pre-K through 8th grade",
+                ctaLabel: "PRE-K–8th GRADE",
+                ctaHref: "/admissions",
+                objectPositionByViewport: { mobile: "center", tablet: "center", desktop: "center" },
+              },
             ],
           },
         },
