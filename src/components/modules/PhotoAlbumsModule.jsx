@@ -25,8 +25,8 @@ function AlbumCard({ album }) {
         )}
       </div>
       <div className="mt-2 text-center">
-        {label && <p className="font-medium text-zinc-900">{label}</p>}
-        {countLabel && <p className="text-sm text-zinc-500">{countLabel}</p>}
+        {label && <p className="site-album-label font-medium text-zinc-900">{label}</p>}
+        {countLabel && <p className="site-album-count text-sm text-zinc-500">{countLabel}</p>}
       </div>
     </>
   );

@@ -445,18 +445,23 @@
   border-bottom: 1px solid color-mix(in srgb, var(--site-text) 10%, transparent);
 }
 
+/* Brand + utilities share the top row; the nav gets its own full-width row so long
+   school menus never slide under the logo or title. */
 .site-root[data-header-variant="logoInlineNav"] .site-header-logoInlineNav-inner {
   display: grid;
-  grid-template-columns: minmax(0, 20.5rem) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "brand utilities"
+    "nav nav";
   align-items: center;
-  gap: 0.5rem 0.75rem;
+  gap: 0 1rem;
   max-width: var(--site-content-max, 1200px);
-  min-height: 110px;
   margin: 0 auto;
-  padding: 0 1rem;
+  padding: 0.75rem 1rem 0;
 }
 
 .site-root[data-header-variant="logoInlineNav"] .site-header-logoInlineNav-inner > div:first-child {
+  grid-area: brand;
   gap: 0.75rem;
 }
 
@@ -489,6 +494,7 @@
 }
 
 .site-root[data-header-variant="logoInlineNav"] .site-header-utilities {
+  grid-area: utilities;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -513,19 +519,20 @@
 }
 
 .site-root[data-header-variant="logoInlineNav"] .site-nav-inline {
-  justify-self: center;
+  grid-area: nav;
   width: 100%;
+  margin-top: 0.75rem;
+  border-top: 1px solid color-mix(in srgb, var(--site-text) 10%, transparent);
 }
 
 .site-root[data-header-variant="logoInlineNav"] .site-nav-inline > ul {
-  height: 110px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 0;
 }
 
 .site-root[data-header-variant="logoInlineNav"] .site-nav-inline > ul > .site-nav-item {
-  height: 100%;
+  height: 56px;
 }
 
 .site-root[data-header-variant="logoInlineNav"] .site-nav-inline > ul > .site-nav-item > .site-nav-link {
@@ -589,7 +596,6 @@
 
 @media (max-width: 767px) {
   .site-root[data-header-variant="logoInlineNav"] .site-header-logoInlineNav-inner {
-    grid-template-columns: minmax(0, 1fr) auto;
     min-height: 72px;
     padding: 0.5rem 1rem;
   }
@@ -660,6 +666,18 @@
   .site-content-band
   a:not(.site-surface-panel a) {
   color: #fff;
+}
+
+.site-root:is([data-content-band-variant="primaryFill"], [data-knights-home-band="true"])
+  .site-content-band
+  :is(.site-album-label, .site-album-count) {
+  color: #fff;
+}
+
+.site-root:is([data-content-band-variant="primaryFill"], [data-knights-home-band="true"])
+  .site-content-band
+  .site-album-count {
+  opacity: 0.8;
 }
 
 /* White cards/panels stay readable on primary-filled bands */
