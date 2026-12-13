@@ -77,7 +77,12 @@ env:
     availability:
       - BUILD
       - RUNTIME
-
+  - variable: SITE_URL
+    secret: siteUrl
+  - variable: APP_URL
+    secret: appUrl
+  - variable: MCP_OAUTH_COOKIE_SECRET
+    secret: mcpOauthCookieSecret
   # Stripe (optional — online giving). Uncomment after creating secrets:
   #   firebase apphosting:secrets:set stripeSecretKey --project <PROJECT_ID>
   #   firebase apphosting:secrets:set stripeWebhookSecret --project <PROJECT_ID>
@@ -115,27 +120,23 @@ env:
   #     - BUILD
   #     - RUNTIME
 
-  # MCP OAuth (optional — Cursor MCP login). Uncomment after creating the secret:
-  #   openssl rand -base64 32
-  #   firebase apphosting:secrets:set mcpOauthCookieSecret --project <PROJECT_ID>
-  #   firebase apphosting:secrets:grantaccess mcpOauthCookieSecret --backend <BACKEND_ID> --project <PROJECT_ID>
-  # Also remove any duplicate MCP_OAUTH_COOKIE_SECRET from the Firebase Console backend env.
-  # - variable: MCP_OAUTH_COOKIE_SECRET
-  #   secret: mcpOauthCookieSecret
-  #   availability:
-  #     - RUNTIME
-  # - variable: MCP_OAUTH_ACCESS_TOKEN_TTL_SECONDS
-  #   value: "3600"
-  #   availability:
-  #     - RUNTIME
-  # - variable: MCP_OAUTH_REFRESH_TOKEN_TTL_SECONDS
-  #   value: "2592000"
-  #   availability:
-  #     - RUNTIME
-  # - variable: MCP_OAUTH_CODE_TTL_SECONDS
-  #   value: "600"
-  #   availability:
-  #     - RUNTIME
+  # MCP OAuth (Cursor MCP login). Secret: mcpOauthCookieSecret
+  - variable: MCP_OAUTH_COOKIE_SECRET
+    secret: mcpOauthCookieSecret
+    availability:
+      - RUNTIME
+  - variable: MCP_OAUTH_ACCESS_TOKEN_TTL_SECONDS
+    value: "3600"
+    availability:
+      - RUNTIME
+  - variable: MCP_OAUTH_REFRESH_TOKEN_TTL_SECONDS
+    value: "2592000"
+    availability:
+      - RUNTIME
+  - variable: MCP_OAUTH_CODE_TTL_SECONDS
+    value: "600"
+    availability:
+      - RUNTIME
 
   # Mailgun (optional — email notifications). Most sites should instead connect
   # Mailgun in Builder → Admin → Email, which also records delivery status.
