@@ -55,7 +55,7 @@ export function PhotoAlbumsModule({ module }) {
   return (
     <section>
       {title && (
-        <h2 className="mb-4 border-b-2 border-[var(--site-primary)] pb-2 text-xl font-semibold text-zinc-900">
+        <h2 className="site-module-title mb-4 border-b-2 border-[var(--site-primary)] pb-2 text-xl font-semibold">
           {title}
         </h2>
       )}

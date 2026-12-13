@@ -419,7 +419,7 @@ export function buildVcsKnightsSeed() {
         featuresVariant: "tileGrid",
         heroCaptionVariant: "centered",
         headerTone: "light",
-        contentBandVariant: "primaryFill",
+        contentBandVariant: "none",
       },
     },
     headerConfig: {

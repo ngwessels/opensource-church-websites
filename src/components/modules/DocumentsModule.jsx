@@ -58,7 +58,7 @@ export function DocumentsModule({ module }) {
   );
 
   return (
-    <section className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm">
+    <section className="site-surface-panel rounded-lg border border-zinc-200 bg-white p-4 shadow-sm">
       {title && (
         <h2 className="mb-3 text-base font-semibold text-zinc-900">{title}</h2>
       )}

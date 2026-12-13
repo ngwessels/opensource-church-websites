@@ -360,7 +360,7 @@ export const THEME_CATALOG = [
       featuresVariant: "tileGrid",
       heroCaptionVariant: "centered",
       headerTone: "light",
-      contentBandVariant: "primaryFill",
+      contentBandVariant: "none",
     },
     tokens: {
       colors: {

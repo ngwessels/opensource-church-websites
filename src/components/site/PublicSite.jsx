@@ -8,6 +8,7 @@ import { BulletinsPageView } from "@/components/bulletins/BulletinsPageView";
 import { useAdminPublicRedirect } from "@/hooks/useAdminPublicRedirect";
 import { getPageType } from "@/lib/bulletins/schema";
 import { resolveDesignTheme } from "@/lib/design/themes";
+import { isHomePage } from "@/lib/pages/visibility";
 import { tokensToCssVars } from "@/lib/design/themes/templates";
 
 import { PageContent } from "./PageContent";
@@ -61,6 +62,8 @@ export function PublicSite({
   const pageSlug = page?.slug ? `/${String(page.slug).replace(/^\/+/, "")}` : "";
   const donationReturnPath = isDonationPage ? pageSlug || "/" : null;
 
+  const knightsHomePrimaryBand = theme.template === "knights" && isHomePage(page);
+
   const cssVars = tokensToCssVars({
     ...tokens,
     colors: {
@@ -90,6 +93,7 @@ export function PublicSite({
         data-hero-caption-variant={structure.heroCaptionVariant}
         data-header-tone={structure.headerTone}
         data-content-band-variant={structure.contentBandVariant || "none"}
+        data-knights-home-band={knightsHomePrimaryBand ? "true" : undefined}
         data-nav-uppercase={tokens.typography.navUppercase ? "true" : "false"}
         data-header-layout={headerLayout}
         data-nav-style={navStyle}
