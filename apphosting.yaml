@@ -77,12 +77,7 @@ env:
     availability:
       - BUILD
       - RUNTIME
-  - variable: SITE_URL
-    secret: siteUrl
-  - variable: APP_URL
-    secret: appUrl
-  - variable: MCP_OAUTH_COOKIE_SECRET
-    secret: mcpOauthCookieSecret
+
   # Stripe (optional — online giving). Uncomment after creating secrets:
   #   firebase apphosting:secrets:set stripeSecretKey --project <PROJECT_ID>
   #   firebase apphosting:secrets:set stripeWebhookSecret --project <PROJECT_ID>
