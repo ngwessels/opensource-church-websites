@@ -137,21 +137,32 @@ export function NavItem({
     }
 
     return (
-      <li className="group relative">
+      <li className="site-nav-item group relative">
         {isGroupClickable ? (
-          <Link href={href} className={groupLinkStyle.className} style={groupLinkStyle.style}>
+          <Link
+            href={href}
+            className={cn(groupLinkStyle.className, isActive && "site-nav-link--active")}
+            style={groupLinkStyle.style}
+            aria-current={isActive ? "page" : undefined}
+          >
             {node.title}
           </Link>
         ) : (
-          <span className={groupLinkStyle.className} style={groupLinkStyle.style}>
+          <span
+            className={cn(groupLinkStyle.className, isActive && "site-nav-link--active")}
+            style={groupLinkStyle.style}
+          >
             {node.title}
           </span>
         )}
         {node.children?.length > 0 && (
           <ul
-            className="absolute left-0 top-full z-20 hidden min-w-[220px] rounded-md py-1 shadow-lg group-hover:block"
+            className="site-nav-dropdown absolute left-0 top-full z-20 min-w-[220px] rounded-md py-1 shadow-lg"
             style={{
-              backgroundColor: headerStyles?.navBackground,
+              backgroundColor:
+                headerStyles?.navBackground && headerStyles.navBackground !== "transparent"
+                  ? headerStyles.navBackground
+                  : undefined,
               fontFamily: headerStyles?.navFont,
             }}
           >
@@ -190,11 +201,12 @@ export function NavItem({
     }
 
     return (
-      <li>
+      <li className="site-nav-item">
         <a
           href={href}
-          className={className}
+          className={cn(className, isActive && "site-nav-link--active")}
           style={style}
+          aria-current={isActive ? "page" : undefined}
           target={isExternal ? "_blank" : "_self"}
           rel={isExternal ? "noopener noreferrer" : undefined}
         >
@@ -221,8 +233,13 @@ export function NavItem({
   }
 
   return (
-    <li>
-      <Link href={href} className={className} style={style}>
+    <li className="site-nav-item">
+      <Link
+        href={href}
+        className={cn(className, isActive && "site-nav-link--active")}
+        style={style}
+        aria-current={isActive ? "page" : undefined}
+      >
         {node.title}
       </Link>
     </li>

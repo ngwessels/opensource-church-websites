@@ -51,7 +51,7 @@ function MiniQuickLinks({ variant, colors }) {
       </div>
     );
   }
-  if (variant === "boxedCta") {
+  if (variant === "boxedCta" || variant === "headerEnd") {
     return (
       <div className="absolute right-1 top-0.5 flex gap-0.5">
         {["Visit", "Contact"].map((label) => (
@@ -75,11 +75,14 @@ function MiniHeader({ theme }) {
   const headerTone = structure?.headerTone || "dark";
   const quickLinksVariant = structure?.quickLinksVariant || "inline";
   const isLight = headerTone === "light";
-  const inlineNav = headerVariant === "inlineNav";
+  const inlineNav = headerVariant === "inlineNav" || headerVariant === "logoInlineNav";
   const hero = headerVariant === "heroBand";
   const minimal = headerVariant === "minimalBar";
   const logoLeft =
-    headerVariant === "logoLeftStack" || headerVariant === "lightLogoLeft" || minimal;
+    headerVariant === "logoLeftStack" ||
+    headerVariant === "lightLogoLeft" ||
+    headerVariant === "logoInlineNav" ||
+    minimal;
   const centered = headerVariant === "centeredBanner" || headerVariant === "lightCentered" || hero;
 
   const py = hero ? "py-3" : minimal ? "py-1" : "py-2";
@@ -98,7 +101,9 @@ function MiniHeader({ theme }) {
           borderBottom: isLight ? "1px solid rgba(0,0,0,0.06)" : undefined,
         }}
       >
-        {quickLinksVariant === "boxedCta" && <MiniQuickLinks variant={quickLinksVariant} colors={colors} />}
+        {(quickLinksVariant === "boxedCta" || quickLinksVariant === "headerEnd") && (
+          <MiniQuickLinks variant={quickLinksVariant} colors={colors} />
+        )}
         <div className={`flex items-center gap-1 ${inlineNav || logoLeft ? "" : "flex-col"}`}>
           {(logoLeft || headerVariant === "lightCentered") && (
             <span
@@ -221,7 +226,7 @@ function MiniFooter({ theme }) {
       ? { background: colors.secondary, height: "10px" }
       : variant === "accentBar"
         ? { background: colors.background || "#fff", borderTop: `2px solid ${colors.accent}`, height: "8px" }
-        : variant === "minimalCenter"
+        : variant === "minimalCenter" || variant === "lightSplit"
           ? { background: colors.background || "#fafafa", height: "6px", borderTop: "1px solid #e5e5e5" }
           : { background: `${colors.secondary}22`, height: "10px" };
 
@@ -233,7 +238,7 @@ export function ThemeMiniPreview({ theme }) {
   const navVariant = theme.structure?.navVariant || "barBelow";
   const headerTone = theme.structure?.headerTone || "dark";
   const featuresVariant = theme.structure?.featuresVariant || "slideshow";
-  const inlineNav = headerVariant === "inlineNav";
+  const inlineNav = headerVariant === "inlineNav" || headerVariant === "logoInlineNav";
 
   return (
     <div className="overflow-hidden rounded-md border border-border bg-white">

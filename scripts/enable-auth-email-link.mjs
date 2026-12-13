@@ -34,6 +34,16 @@ const parishes = [
       "www.sfaroyparish.org",
     ],
   },
+  {
+    projectId: "vcs-knights-site",
+    domains: [
+      "vcs-knights-site.firebaseapp.com",
+      "vcs-knights-site.web.app",
+      "localhost",
+      "vcsknights.org",
+      "www.vcsknights.org",
+    ],
+  },
 ];
 
 function getAccessToken() {

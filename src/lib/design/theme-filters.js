@@ -27,6 +27,7 @@ export const FILTER_OPTIONS = {
     { value: "lightLogoLeft", label: "Light Logo Left" },
     { value: "lightCentered", label: "Light Centered" },
     { value: "inlineNav", label: "Inline Nav" },
+    { value: "logoInlineNav", label: "Logo Inline Nav" },
     { value: "minimalBar", label: "Minimal Bar" },
     { value: "heroBand", label: "Hero Band" },
   ],
@@ -35,6 +36,7 @@ export const FILTER_OPTIONS = {
     { value: "card", label: "Card" },
     { value: "flatBar", label: "Flat Bar" },
     { value: "bordered", label: "Bordered" },
+    { value: "accentPanel", label: "Accent Panel" },
   ],
   mood: [
     { value: "light", label: "Light" },

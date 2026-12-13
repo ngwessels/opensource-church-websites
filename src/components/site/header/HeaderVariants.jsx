@@ -86,7 +86,7 @@ function HeaderWithQuickLinks({ quickLinksVariant, quickLinks, navNodes, headerS
 
 function InlineQuickLinks(props) {
   const { quickLinksVariant = "inline", ...rest } = props;
-  if (quickLinksVariant === "utilityBar") return null;
+  if (quickLinksVariant === "utilityBar" || quickLinksVariant === "headerEnd") return null;
   return (
     <QuickLinks
       {...rest}
@@ -429,6 +429,70 @@ export function LightCenteredHeader(props) {
   );
 }
 
+export function LogoInlineNavHeader(props) {
+  const {
+    displayNavTree,
+    navNodes,
+    headerStyles,
+    editing,
+    onHeaderSettings,
+    siteConfig,
+    quickLinks,
+    quickLinksVariant = "boxedCta",
+    previewViewport,
+  } = props;
+  const headerConfig = siteConfig?.headerConfig || {};
+
+  return (
+    <header id="header" className="site-header site-header--logoInlineNav relative">
+      <div
+        className="site-header-logoInlineNav-bar"
+        style={{ backgroundColor: headerStyles.headerBackground }}
+      >
+        {editing && (
+          <SectionOverlay label="HEADER" onClick={() => onHeaderSettings?.("title")} />
+        )}
+        <div className="site-header-logoInlineNav-inner">
+          <HeaderBrand
+            name={siteConfig?.name || "Parish"}
+            tagline={siteConfig?.tagline || ""}
+            showLogo={Boolean(headerConfig.showLogo && headerConfig.logoUrl)}
+            showTagline={headerConfig.showTagline !== false}
+            logoUrl={headerConfig.logoUrl}
+            headerStyles={headerStyles}
+            layout="inline"
+            compact
+          />
+          <NavBar
+            displayNavTree={displayNavTree}
+            navNodes={navNodes}
+            headerStyles={headerStyles}
+            navStyle="transparent"
+            editing={editing}
+            onHeaderSettings={onHeaderSettings}
+            siteName={siteConfig?.name || "Parish"}
+            quickLinks={quickLinks}
+            previewViewport={previewViewport}
+            inline
+          />
+          <div className="site-header-utilities">
+            <HeaderSocialMedia socialMedia={siteConfig?.socialMedia} headerStyles={headerStyles} />
+            {quickLinksVariant !== "utilityBar" && (
+              <QuickLinks
+                quickLinks={quickLinks}
+                navNodes={navNodes}
+                headerStyles={headerStyles}
+                editing={editing}
+                variant={quickLinksVariant}
+              />
+            )}
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+}
+
 const HEADER_VARIANTS = {
   centeredBanner: CenteredBannerHeader,
   logoLeftStack: LogoLeftStackHeader,
@@ -437,6 +501,7 @@ const HEADER_VARIANTS = {
   heroBand: HeroBandHeader,
   lightLogoLeft: LightLogoLeftHeader,
   lightCentered: LightCenteredHeader,
+  logoInlineNav: LogoInlineNavHeader,
 };
 
 export function renderHeaderVariant(variant, props) {

@@ -122,19 +122,21 @@ const siteDesignSchema = z.object({
           "heroBand",
           "lightLogoLeft",
           "lightCentered",
+          "logoInlineNav",
         ])
         .optional(),
       navVariant: z
-        .enum(["barBelow", "inlineHeader", "underlineTabs", "pillTabs", "minimalText"])
+        .enum(["barBelow", "inlineHeader", "underlineTabs", "pillTabs", "minimalText", "headerFill"])
         .optional(),
       footerVariant: z
-        .enum(["lightColumns", "darkBand", "minimalCenter", "accentBar"])
+        .enum(["lightColumns", "darkBand", "minimalCenter", "accentBar", "lightSplit"])
         .optional(),
-      moduleVariant: z.enum(["classic", "card", "flatBar", "bordered"]).optional(),
-      quickLinksVariant: z.enum(["inline", "utilityBar", "boxedCta"]).optional(),
+      moduleVariant: z.enum(["classic", "card", "flatBar", "bordered", "accentPanel"]).optional(),
+      quickLinksVariant: z.enum(["inline", "utilityBar", "boxedCta", "headerEnd"]).optional(),
       featuresVariant: z.enum(["slideshow", "tileGrid", "none"]).optional(),
       heroCaptionVariant: z.enum(["bottomGradient", "centered", "overlayBoxLeft"]).optional(),
       headerTone: z.enum(["dark", "light"]).optional(),
+      contentBandVariant: z.enum(["none", "primaryFill"]).optional(),
     })
     .optional(),
   tokens: z

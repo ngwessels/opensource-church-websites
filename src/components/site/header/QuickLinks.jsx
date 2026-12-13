@@ -33,6 +33,7 @@ export function QuickLinks({ quickLinks, navNodes, headerStyles, editing, varian
 
   const isUtility = variant === "utilityBar";
   const isBoxed = variant === "boxedCta";
+  const isHeaderEnd = variant === "headerEnd";
   const linkClass = isBoxed ? "site-quick-link" : "hover:underline";
 
   return (
@@ -44,7 +45,9 @@ export function QuickLinks({ quickLinks, navNodes, headerStyles, editing, varian
           ? "relative z-10 px-4 py-1.5 text-sm"
           : isBoxed
             ? "absolute top-0 right-0 z-10 text-sm"
-            : "absolute top-0 right-0 left-0 z-10 px-4 py-1 text-sm"
+            : isHeaderEnd
+              ? "site-quick-links-header-end relative z-10 shrink-0 text-sm"
+              : "absolute top-0 right-0 left-0 z-10 px-4 py-1 text-sm"
       }
       style={{
         color: isUtility || isBoxed ? headerStyles.navTextColor : headerStyles.titleColor,
@@ -54,7 +57,7 @@ export function QuickLinks({ quickLinks, navNodes, headerStyles, editing, varian
     >
       <ul
         className={`mx-auto flex max-w-6xl flex-wrap items-center gap-x-1 gap-y-1 ${
-          isUtility ? "justify-start" : isBoxed ? "justify-end" : "justify-start"
+          isUtility ? "justify-start" : isBoxed || isHeaderEnd ? "justify-end" : "justify-start"
         }`}
       >
         {quickLinks.map((link, i) => {

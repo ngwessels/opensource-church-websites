@@ -47,3 +47,12 @@ setup_project sfa-roy-parish-site sfaroy \
   "sfa-roy-parish-site.firebasestorage.app" \
   "899938360166" \
   "1:899938360166:web:b9612265dc902ae1d646a7"
+
+# Fill WEB_API_KEY and WEB_APP_ID after registering the Firebase web app, then uncomment.
+# Backend id is `knights` (already created — do not create another).
+# setup_project vcs-knights-site knights \
+#   "$VCS_KNIGHTS_WEB_API_KEY" \
+#   "vcs-knights-site.firebaseapp.com" \
+#   "vcs-knights-site.firebasestorage.app" \
+#   "286504144989" \
+#   "$VCS_KNIGHTS_WEB_APP_ID"
