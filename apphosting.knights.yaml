@@ -1,0 +1,20 @@
+# Overlay for the vcs-knights-site App Hosting backend `knights` only.
+# Shared apphosting.yaml stays parish-neutral.
+
+env:
+  - variable: MCP_OAUTH_COOKIE_SECRET
+    secret: mcpOauthCookieSecret
+    availability:
+      - RUNTIME
+  - variable: MCP_OAUTH_ACCESS_TOKEN_TTL_SECONDS
+    value: "3600"
+    availability:
+      - RUNTIME
+  - variable: MCP_OAUTH_REFRESH_TOKEN_TTL_SECONDS
+    value: "2592000"
+    availability:
+      - RUNTIME
+  - variable: MCP_OAUTH_CODE_TTL_SECONDS
+    value: "600"
+    availability:
+      - RUNTIME
