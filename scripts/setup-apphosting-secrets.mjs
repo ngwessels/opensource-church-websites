@@ -41,6 +41,18 @@ const parishes = [
       firebaseAppId: "1:899938360166:web:b9612265dc902ae1d646a7",
     },
   },
+  {
+    projectId: "vcs-knights-site",
+    backend: "vcsknights",
+    secrets: {
+      firebaseApiKey: "",
+      firebaseAuthDomain: "vcs-knights-site.firebaseapp.com",
+      firebaseProjectId: "vcs-knights-site",
+      firebaseStorageBucket: "vcs-knights-site.firebasestorage.app",
+      firebaseMessagingSenderId: "286504144989",
+      firebaseAppId: "",
+    },
+  },
 ];
 
 function getAccessToken() {
@@ -99,6 +111,10 @@ async function ensureSecret(projectId, secretId, value) {
 
 async function main() {
   for (const parish of parishes) {
+    if (!parish.secrets.firebaseApiKey || !parish.secrets.firebaseAppId) {
+      console.log(`Skipping ${parish.projectId} — web app secrets not set yet`);
+      continue;
+    }
     console.log(`Secrets for ${parish.projectId}...`);
     for (const [name, value] of Object.entries(parish.secrets)) {
       await ensureSecret(parish.projectId, name, value);

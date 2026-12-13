@@ -33,6 +33,17 @@ const parishes = [
     messagingSenderId: "899938360166",
     appId: "1:899938360166:web:b9612265dc902ae1d646a7",
   },
+  {
+    locationName: "vcsknights",
+    projectId: "vcs-knights-site",
+    siteUrl: "https://vcsknights.org",
+    // Web app SDK values — fill after `firebase apps:sdkconfig web --project vcs-knights-site`
+    apiKey: "",
+    authDomain: "vcs-knights-site.firebaseapp.com",
+    storageBucket: "vcs-knights-site.firebasestorage.app",
+    messagingSenderId: "286504144989",
+    appId: "",
+  },
 ];
 
 function escapePrivateKey(key) {
@@ -40,6 +51,11 @@ function escapePrivateKey(key) {
 }
 
 for (const parish of parishes) {
+  if (!parish.apiKey || !parish.appId) {
+    console.log(`Skipping ${parish.locationName} — web app apiKey/appId not set yet`);
+    continue;
+  }
+
   const adminPath = join(process.cwd(), ".firebase-keys", `${parish.projectId}-admin.json`);
   const admin = JSON.parse(readFileSync(adminPath, "utf8"));
 
