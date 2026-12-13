@@ -43,7 +43,7 @@ const parishes = [
   },
   {
     projectId: "vcs-knights-site",
-    backend: "vcsknights",
+    backend: "knights",
     secrets: {
       firebaseApiKey: "",
       firebaseAuthDomain: "vcs-knights-site.firebaseapp.com",

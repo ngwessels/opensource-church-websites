@@ -13,6 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { createFirestoreRest } from "./lib/firestore-rest.mjs";
+import { GRADE_COPY, SPECIALIST_COPY } from "./lib/vcsknights-grade-copy.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
@@ -267,16 +268,93 @@ const STAFF = {
     photoUrl:
       "https://files.ecatholic.com/22300/pictures-people-thumb/2025/11/0004_Bottema_Ms._Rochelle_01.jpg?t=1763164466000",
   },
-  solheim: { id: "person_solheim", name: "Mrs. Marcie Solheim", role: "1st Grade Teacher", phone: PHONE, email: "msolheim@vcsknights.org" },
-  kcadiz: { id: "person_kcadiz", name: "Miss Kaci Cadiz", role: "2nd Grade Teacher", phone: PHONE, email: "kcadiz@vcsknights.org" },
-  foster: { id: "person_foster", name: "Mrs. Tressa Foster", role: "3rd Grade Teacher", phone: PHONE, email: "tfoster@vcsknights.org" },
-  stone: { id: "person_stone", name: "Mrs. Michelle Stone", role: "4th Grade Teacher", phone: PHONE, email: "mstone@vcsknights.org" },
-  stonier: { id: "person_stonier", name: "Mrs. Amanda Stonier", role: "5th Grade Homeroom Teacher", phone: PHONE, email: "astonier@vcsknights.org" },
-  hatton: { id: "person_hatton", name: "Mrs. Annie Hatton", role: "6th Grade Homeroom Teacher and Middle School Math Teacher", phone: PHONE, email: "ahatton@vcsknights.org" },
-  stapp: { id: "person_stapp", name: "Mr. Daniel Stapp", role: "7th Grade Teacher and ELA Teacher", phone: PHONE, email: "dstapp@vcsknights.org" },
-  boldt: { id: "person_boldt", name: "Mr. Patrick Boldt", role: "8th Grade Homeroom Teacher and Middle School Social Studies/Science Teacher", phone: PHONE, email: "pboldt@vcsknights.org" },
-  ruiz: { id: "person_ruiz", name: "Mrs. Cerma Ruiz", role: "Spanish Teacher", phone: PHONE, email: "cruiz@vcsknights.org" },
-  vanderzanden: { id: "person_kv", name: "Mrs. Kristie Vanderzanden", role: "Librarian", phone: PHONE, email: "kvanderzanden@vcsknights.org" },
+  solheim: {
+    id: "person_solheim",
+    name: "Mrs. Marcie Solheim",
+    role: "1st Grade Teacher",
+    phone: PHONE,
+    email: "msolheim@vcsknights.org",
+    photoUrl: "https://files.ecatholic.com/22300/pictures-people-thumb/2025/11/1st%20grade%20Mrs.%20Marcie%20Solheim.jpg?t=1763165422000",
+  },
+  kcadiz: {
+    id: "person_kcadiz",
+    name: "Miss Kaci Cadiz",
+    role: "2nd Grade Teacher",
+    phone: PHONE,
+    email: "kcadiz@vcsknights.org",
+    photoUrl: "https://files.ecatholic.com/22300/pictures-people-thumb/2025/11/2nd%20grade%20Miss%20Kaci%20Cadiz.jpg?t=1763165438000",
+  },
+  foster: {
+    id: "person_foster",
+    name: "Mrs. Tressa Foster",
+    role: "3rd Grade Teacher",
+    phone: PHONE,
+    email: "tfoster@vcsknights.org",
+    photoUrl: "https://files.ecatholic.com/22300/pictures-people-thumb/2025/11/3rd%20grade%20Mrs.%20Tressa%20Foster.jpg?t=1763165452000",
+  },
+  stone: {
+    id: "person_stone",
+    name: "Mrs. Michelle Stone",
+    role: "4th Grade Teacher",
+    phone: PHONE,
+    email: "mstone@vcsknights.org",
+    photoUrl: "https://files.ecatholic.com/22300/pictures-people-thumb/2025/11/4th%20grade%20Ms.%20Michelle%20Stone.jpg?t=1763165466000",
+  },
+  stonier: {
+    id: "person_stonier",
+    name: "Mrs. Amanda Stonier",
+    role: "5th Grade Homeroom Teacher",
+    phone: PHONE,
+    email: "astonier@vcsknights.org",
+    photoUrl: "https://files.ecatholic.com/22300/pictures-people-thumb/2025/12/005_Stonier_Mrs._Amanda_01.jpg?t=1764891423000",
+  },
+  hatton: {
+    id: "person_hatton",
+    name: "Mrs. Annie Hatton",
+    role: "6th Grade Homeroom Teacher and Middle School Math Teacher",
+    phone: PHONE,
+    email: "ahatton@vcsknights.org",
+    photoUrl: "https://files.ecatholic.com/22300/pictures-people-thumb/2025/11/6th%20grade%20Mrs.%20Annie%20Hatton.jpg?t=1763165490000",
+  },
+  stapp: {
+    id: "person_stapp",
+    name: "Mr. Daniel Stapp",
+    role: "7th Grade Teacher and ELA Teacher",
+    phone: PHONE,
+    email: "dstapp@vcsknights.org",
+    photoUrl: "https://files.ecatholic.com/22300/pictures-people-thumb/2025/12/7th%20grade%20Mr.%20Daniel%20Stapp.jpg?t=1764953371000",
+  },
+  boldt: {
+    id: "person_boldt",
+    name: "Mr. Patrick Boldt",
+    role: "8th Grade Homeroom Teacher and Middle School Social Studies/Science Teacher",
+    phone: PHONE,
+    email: "pboldt@vcsknights.org",
+    photoUrl: "https://files.ecatholic.com/22300/pictures-people-thumb/2025/11/8th%20grade%20Mr.%20Patrick%20Boldt.jpg?t=1763165505000",
+  },
+  ruiz: {
+    id: "person_ruiz",
+    name: "Mrs. Cerma Ruiz",
+    role: "Spanish Teacher",
+    phone: PHONE,
+    email: "cruiz@vcsknights.org",
+    photoUrl: "https://files.ecatholic.com/22300/pictures-people-thumb/2025/11/Spanish%20Mrs.%20Cerma%20Ruiz.jpg?t=1763165522000",
+  },
+  vanderzanden: {
+    id: "person_kv",
+    name: "Mrs. Kristie Vanderzanden",
+    role: "Librarian / Technology",
+    phone: PHONE,
+    email: "kvanderzanden@vcsknights.org",
+    photoUrl: "https://files.ecatholic.com/22300/pictures-people-thumb/2025/11/Librarian%20Mrs.%20Kristie%20Vanderzanden.jpg?t=1763165537000",
+  },
+  sumera: {
+    id: "person_sumera",
+    name: "Mr. Isaac Sumera",
+    role: "P.E. Teacher",
+    phone: PHONE,
+    email: "isumera@vcsknights.org",
+  },
   duyck: { id: "person_duyck", name: "Mrs. Karen Duyck", role: "Reading Intervention Specialist", phone: PHONE },
   hermance: { id: "person_hermance", name: "Mrs. Amy Hermance", role: "Knights Club Director" },
   baggenstos: {
@@ -698,7 +776,7 @@ export function buildVcsKnightsSeed() {
         peopleMod("Faculty", [
           STAFF.arvin, STAFF.reding, STAFF.bottema, STAFF.solheim, STAFF.kcadiz, STAFF.foster,
           STAFF.stone, STAFF.stonier, STAFF.hatton, STAFF.stapp, STAFF.boldt, STAFF.ruiz,
-          STAFF.vanderzanden, STAFF.duyck, STAFF.elison,
+          STAFF.vanderzanden, STAFF.sumera, STAFF.duyck, STAFF.elison,
         ]),
         peopleMod("Staff", [STAFF.hermance, STAFF.baggenstos, STAFF.scrip]),
         formMod({
@@ -945,14 +1023,14 @@ ${ADDRESS_HTML}
         peopleMod("Teacher", [STAFF.bottema], "sidebar"),
       ],
     }),
-    gradePage("page_mig_1st_grade", "1st-grade", "1st Grade", STAFF.solheim, "<p>First grade at Visitation Catholic School with Mrs. Marcie Solheim. See Academics for curriculum area overviews and contact the school office for the current grade brochure.</p>"),
-    gradePage("page_mig_2nd_grade", "2nd-grade", "2nd Grade", STAFF.kcadiz, "<p>Second grade at Visitation Catholic School with Miss Kaci Cadiz, including sacramental preparation for First Reconciliation and First Communion in parish life.</p>"),
-    gradePage("page_mig_3rd_grade", "3rd-grade", "3rd Grade", STAFF.foster, "<p>Third grade at Visitation Catholic School with Mrs. Tressa Foster.</p>"),
-    gradePage("page_mig_4th_grade", "4th-grade", "4th Grade", STAFF.stone, "<p>Fourth grade at Visitation Catholic School with Mrs. Michelle Stone. Students begin more intensive music theory, including recorder in the spring.</p>"),
-    gradePage("page_mig_5th_grade", "5th-grade", "5th Grade", STAFF.stonier, "<p>Fifth grade homeroom at Visitation Catholic School with Mrs. Amanda Stonier.</p>"),
-    gradePage("page_mig_6th_grade", "6th-grade", "6th Grade", STAFF.hatton, "<p>Sixth grade homeroom and middle school math with Mrs. Annie Hatton. Outdoor School is a beloved sixth-grade tradition.</p>"),
-    gradePage("page_mig_7th_grade", "7th-grade", "7th Grade", STAFF.stapp, "<p>Seventh grade and ELA with Mr. Daniel Stapp.</p>"),
-    gradePage("page_mig_8th_grade", "8th-grade", "8th Grade", STAFF.boldt, "<p>Eighth grade homeroom and middle school social studies/science with Mr. Patrick Boldt. Mrs. Carol Funk teaches 8th grade math. Eighth graders look forward to May crowning and the graduation retreat.</p>"),
+    gradePage("page_mig_1st_grade", "1st-grade", "1st Grade", STAFF.solheim, GRADE_COPY.first),
+    gradePage("page_mig_2nd_grade", "2nd-grade", "2nd Grade", STAFF.kcadiz, GRADE_COPY.second),
+    gradePage("page_mig_3rd_grade", "3rd-grade", "3rd Grade", STAFF.foster, GRADE_COPY.third),
+    gradePage("page_mig_4th_grade", "4th-grade", "4th Grade", STAFF.stone, GRADE_COPY.fourth),
+    gradePage("page_mig_5th_grade", "5th-grade", "5th Grade", STAFF.stonier, GRADE_COPY.fifth),
+    gradePage("page_mig_6th_grade", "6th-grade", "6th Grade", STAFF.hatton, GRADE_COPY.sixth),
+    gradePage("page_mig_7th_grade", "7th-grade", "7th Grade", STAFF.stapp, GRADE_COPY.seventh),
+    gradePage("page_mig_8th_grade", "8th-grade", "8th Grade", STAFF.boldt, GRADE_COPY.eighth),
     makePage({
       id: "page_mig_music",
       slug: "music",
@@ -973,7 +1051,7 @@ ${ADDRESS_HTML}
       title: "Spanish",
       layout: "sidebar-left",
       modules: [
-        textMod("<p>Spanish is taught by a specialist. Contact the school office for the current Spanish curriculum brochure.</p>", "Spanish"),
+        textMod(SPECIALIST_COPY.spanish, "Spanish"),
         peopleMod("Spanish Teacher", [STAFF.ruiz], "sidebar"),
       ],
     }),
@@ -981,8 +1059,10 @@ ${ADDRESS_HTML}
       id: "page_mig_technology",
       slug: "technology",
       title: "Technology",
+      layout: "sidebar-left",
       modules: [
-        textMod("<p>Technology class is taught by a specialist. Students learn to understand and responsibly use the tools of technology, one of Visitation’s Schoolwide Learning Expectations.</p>", "Technology"),
+        textMod(SPECIALIST_COPY.technology, "Technology"),
+        peopleMod("Technology / Library", [STAFF.vanderzanden], "sidebar"),
       ],
     }),
     makePage({
@@ -991,7 +1071,7 @@ ${ADDRESS_HTML}
       title: "Library",
       layout: "sidebar-left",
       modules: [
-        textMod("<p>The school library supports reading, research, and the annual Scholastic Book Fair. Contact the librarian for volunteer opportunities.</p>", "Library"),
+        textMod(SPECIALIST_COPY.library, "Library"),
         peopleMod("Librarian", [STAFF.vanderzanden], "sidebar"),
       ],
     }),
@@ -999,9 +1079,11 @@ ${ADDRESS_HTML}
       id: "page_mig_pe",
       slug: "physical-education",
       title: "Physical Education",
+      layout: "sidebar-left",
       modules: [
-        textMod("<p>P.E. is taught by a specialist. The campus gym and baseball field are used for PE, recess, and after-school sports.</p>", "Physical Education"),
-        linksMod("Related", [{ label: "CYO Sports", href: "/cyo-sports" }]),
+        textMod(SPECIALIST_COPY.pe, "Physical Education"),
+        peopleMod("P.E. Teacher", [STAFF.sumera], "sidebar"),
+        linksMod("Related", [{ label: "CYO Sports", href: "/cyo-sports" }], "sidebar"),
       ],
     }),
     makePage({
