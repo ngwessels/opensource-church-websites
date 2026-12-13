@@ -14,7 +14,10 @@ export function SectionNav({ items, activeNodeId, navNodes, editing = false }) {
           Section navigation
         </p>
       )}
-      <ul id="content2" className="region moduleRegion divide-y divide-zinc-100 rounded-lg border border-zinc-200 bg-white shadow-sm">
+      <ul
+        id="content2"
+        className="site-surface-panel region moduleRegion divide-y divide-zinc-100 rounded-lg border border-zinc-200 bg-white shadow-sm"
+      >
         {items.map((node) => {
           const href = toBuilderHref(resolveNavHref(navNodes, node), editing);
           const isExternal = node.type === "link" && isExternalHref(href);

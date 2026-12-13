@@ -24,7 +24,7 @@ describe("theme catalog source", () => {
     assert.match(catalogSource, /navVariant: "headerFill"/);
     assert.match(catalogSource, /footerVariant: "lightSplit"/);
     assert.match(catalogSource, /moduleVariant: "accentPanel"/);
-    assert.match(catalogSource, /contentBandVariant: "primaryFill"/);
+    assert.match(catalogSource, /contentBandVariant: "none"/);
     assert.match(catalogSource, /primary: "#611921"/);
     assert.match(catalogSource, /text: "#393c3e"/);
     assert.match(catalogSource, /highlight: "#f9f0ea"/);
