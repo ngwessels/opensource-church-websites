@@ -88,6 +88,8 @@ node -e "require('crypto').generateKeyPairSync('ml-dsa-44'); console.log('ML-DSA
 
 Until that upgrade, leave the host on its current Node version. Classical ES256/EdDSA passkeys continue to work.
 
+ES256 assertion signatures from browsers and security keys are ASN.1 DER `Ecdsa-Sig-Value` blobs, matching CTAP/WebAuthn. The relying party verifies that DER form and also accepts IEEE P1363 (raw `r||s`) if a client sends it. EdDSA and ML-DSA signatures stay in their native raw encodings.
+
 ## Browser support
 
 The login button needs `window.PublicKeyCredential`. Cancelled, timed-out, and unsupported ceremonies show a short error and leave email/Google sign-in available.
