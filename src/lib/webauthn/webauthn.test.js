@@ -14,9 +14,14 @@ import { encodeCbor } from "./cbor.js";
 import { encodeCosePublicKeyFromJwk } from "./cose.js";
 import { sha256, toBase64Url } from "./encoding.js";
 import { createMemoryWebAuthnStore } from "./memory-store.js";
-import { collectAllowedOrigins, resolveRelyingParty, rpIdFromHostname } from "./rp.js";
+import {
+  collectAllowedOrigins,
+  isProxyBackendHostname,
+  resolveRelyingParty,
+  rpIdFromHostname,
+} from "./rp.js";
 import { createWebAuthnService } from "./service.js";
-import { verifyCredentialSignature } from "./verify.js";
+import { parseAndAssertClientData, verifyCredentialSignature } from "./verify.js";
 
 const SITE = { name: "Visitation Parish", canonicalDomain: "https://www.visitationfg.org" };
 const ENV = {
@@ -25,11 +30,12 @@ const ENV = {
   NEXT_PUBLIC_APP_URL: "https://www.visitationfg.org",
 };
 
-function requestFor(origin, host = new URL(origin).host) {
+function requestFor(origin, host = new URL(origin).host, extraHeaders = {}) {
   return {
     headers: new Headers({
       origin,
       host,
+      ...extraHeaders,
     }),
   };
 }
@@ -198,6 +204,138 @@ describe("WebAuthn relying party allowlist", () => {
     assert.equal(rp.rpId, "visitationfg.org");
     assert.equal(rp.rpName, "Visitation Parish");
     assert.equal(rp.origin, "https://www.visitationfg.org");
+  });
+
+  it("treats Cloud Run and App Hosting backend names as proxy hops", () => {
+    assert.equal(isProxyBackendHostname("parish-abc.a.run.app"), true);
+    assert.equal(isProxyBackendHostname("parish--proj.europe-west4.hosted.app"), true);
+    assert.equal(isProxyBackendHostname("0.0.0.0"), true);
+    assert.equal(isProxyBackendHostname("www.visitationfg.org"), false);
+  });
+
+  it("accepts an allowlisted Origin when App Hosting rewrites Host to the backend", () => {
+    const rp = resolveRelyingParty({
+      request: requestFor(
+        "https://www.visitationfg.org",
+        "parish-site-xyz.a.run.app",
+        {
+          "x-forwarded-host": "www.visitationfg.org",
+          "x-forwarded-proto": "https",
+        },
+      ),
+      siteConfig: SITE,
+      env: ENV,
+      includeLocalDev: false,
+    });
+    assert.equal(rp.origin, "https://www.visitationfg.org");
+    assert.equal(rp.rpId, "visitationfg.org");
+  });
+
+  it("accepts an allowlisted Origin when Host is an App Hosting default domain", () => {
+    const rp = resolveRelyingParty({
+      request: requestFor("https://visitationfg.org", "visitation--parish.us-central1.hosted.app"),
+      siteConfig: SITE,
+      env: ENV,
+      includeLocalDev: false,
+    });
+    assert.equal(rp.origin, "https://visitationfg.org");
+    assert.equal(rp.rpId, "visitationfg.org");
+  });
+
+  it("accepts an allowlisted Origin when Host is the App Hosting bind address", () => {
+    const rp = resolveRelyingParty({
+      request: requestFor("https://www.visitationfg.org", "0.0.0.0:8080"),
+      siteConfig: SITE,
+      env: ENV,
+      includeLocalDev: false,
+    });
+    assert.equal(rp.origin, "https://www.visitationfg.org");
+  });
+
+  it("uses x-forwarded-host when Origin is absent and Host is the Cloud Run backend", () => {
+    const rp = resolveRelyingParty({
+      request: {
+        headers: new Headers({
+          host: "parish-site-xyz.a.run.app",
+          "x-forwarded-host": "www.visitationfg.org",
+          "x-forwarded-proto": "https",
+        }),
+      },
+      siteConfig: SITE,
+      env: ENV,
+      includeLocalDev: false,
+    });
+    assert.equal(rp.origin, "https://www.visitationfg.org");
+    assert.equal(rp.rpId, "visitationfg.org");
+  });
+
+  it("still rejects a public Host that is not the ceremony origin", () => {
+    assert.throws(
+      () =>
+        resolveRelyingParty({
+          request: requestFor("https://www.visitationfg.org", "evil.example"),
+          siteConfig: SITE,
+          env: ENV,
+          includeLocalDev: false,
+        }),
+      /webauthn_host_rejected/,
+    );
+  });
+
+  it("still rejects an untrusted x-forwarded-host even when Origin is allowlisted", () => {
+    assert.throws(
+      () =>
+        resolveRelyingParty({
+          request: requestFor("https://www.visitationfg.org", "parish-site-xyz.a.run.app", {
+            "x-forwarded-host": "evil.example",
+          }),
+          siteConfig: SITE,
+          env: ENV,
+          includeLocalDev: false,
+        }),
+      /webauthn_host_rejected/,
+    );
+  });
+
+  it("still rejects an untrusted Origin behind an App Hosting backend Host", () => {
+    assert.throws(
+      () =>
+        resolveRelyingParty({
+          request: requestFor("https://evil.example", "parish-site-xyz.a.run.app", {
+            "x-forwarded-host": "www.visitationfg.org",
+          }),
+          siteConfig: SITE,
+          env: ENV,
+          includeLocalDev: false,
+        }),
+      /webauthn_origin_rejected/,
+    );
+  });
+
+  it("rejects clientDataJSON.origin that does not match the ceremony origin", () => {
+    const rp = resolveRelyingParty({
+      request: requestFor("https://www.visitationfg.org", "parish-site-xyz.a.run.app"),
+      siteConfig: SITE,
+      env: ENV,
+      includeLocalDev: false,
+    });
+    const challenge = "abc";
+    assert.throws(
+      () =>
+        parseAndAssertClientData(
+          Buffer.from(
+            JSON.stringify({
+              type: "webauthn.get",
+              challenge,
+              origin: "https://evil.example",
+              crossOrigin: false,
+            }),
+            "utf8",
+          ),
+          { expectedType: "webauthn.get", expectedChallenge: challenge, rp },
+        ),
+      /webauthn_client_origin_mismatch/,
+    );
   });
 });
 

@@ -19,7 +19,9 @@ Optional:
 - `WEBAUTHN_ALLOWED_ORIGINS` — extra comma-separated origins
 - `WEBAUTHN_RP_NAME` — fallback display name when site config has no name
 
-The server **rejects** requests whose `Origin` or `Host` is not on that allowlist. It does not trust arbitrary forwarded hosts.
+The server **rejects** requests whose `Origin` is not on that allowlist. It does not add arbitrary `Host` or forwarded hosts to the allowlist.
+
+Firebase App Hosting (Cloud Run + Envoy) and Cloudflare may present a backend `Host` such as `*.a.run.app` or `*.hosted.app`, or a bind address such as `0.0.0.0`, while the browser `Origin` is the public parish domain. Those proxy hop values are ignored after `Origin` is allowlisted. `x-forwarded-host` is used when `Origin` is absent and the forwarded name is a public host. A public `Host` or `x-forwarded-host` that is not the ceremony host is still rejected. `clientDataJSON.origin` must still match the ceremony origin.
 
 ### Relying party IDs
 
