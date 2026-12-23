@@ -24,6 +24,8 @@ export const COLLECTIONS = {
   analyticsHeatmapRollups: "analyticsHeatmapRollups",
   analyticsHeatmapSessions: "analyticsHeatmapSessions",
   auditEvents: "auditEvents",
+  webauthnCredentials: "webauthnCredentials",
+  webauthnChallenges: "webauthnChallenges",
 };
 
 export const AUDIT_SNAPSHOTS_SUBCOLLECTION = "snapshots";

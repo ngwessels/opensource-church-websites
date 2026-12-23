@@ -10,6 +10,7 @@ import {
   where,
 } from "firebase/firestore";
 
+import { PasskeysSection } from "@/components/account/PasskeysSection";
 import { SecuritySection } from "@/components/account/SecuritySection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -484,6 +485,7 @@ export function MyGivingPage() {
           <div className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm">
             <SecuritySection />
           </div>
+          <PasskeysSection />
         </section>
       </div>
     </div>

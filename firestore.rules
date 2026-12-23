@@ -128,6 +128,15 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Passkey / security-key credentials and single-use challenges. Admin SDK only.
+    match /webauthnCredentials/{credentialId} {
+      allow read, write: if false;
+    }
+
+    match /webauthnChallenges/{challengeId} {
+      allow read, write: if false;
+    }
+
     match /analyticsEvents/{eventId} {
       allow read: if isAdmin();
       allow write: if false;

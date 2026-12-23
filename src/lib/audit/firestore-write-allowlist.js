@@ -58,6 +58,18 @@ export const UNAUDITED_FIRESTORE_WRITE_ALLOWLIST = {
     "Pattern match is a hash update, not a Firestore write.",
   "src/lib/mcp/tokens.server.js":
     "Pattern match is a hash update, not a Firestore write.",
+  "src/lib/webauthn/store.server.js":
+    "Internal: WebAuthn credential and single-use challenge records, not CMS content.",
+  "src/lib/webauthn/cbor.js":
+    "Pattern match is a Map, not a Firestore write.",
+  "src/lib/webauthn/cose.js":
+    "Pattern match is a Map, not a Firestore write.",
+  "src/lib/webauthn/encoding.js":
+    "Pattern match is a hash update, not a Firestore write.",
+  "src/lib/webauthn/memory-store.js":
+    "Pattern match is an in-memory Map, not a Firestore write.",
+  "src/lib/webauthn/rp.js":
+    "Pattern match is a Set, not a Firestore write.",
   "src/lib/pages/unlock-cookie.js":
     "Pattern match is an HMAC update and a Set, not a Firestore write.",
   // Pattern match is FormData or URLSearchParams.

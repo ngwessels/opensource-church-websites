@@ -68,6 +68,7 @@ Firebase is where your website stores pages, images, user accounts, and settings
 2. Click **Get started**, then open the **Sign-in method** tab.
 3. Enable **Email/Password**.
 4. Optionally enable **Google** as a second sign-in method.
+5. Optional passkeys and security keys are documented in [`docs/passkeys.md`](docs/passkeys.md). They use the existing Firebase session after a verified WebAuthn assertion.
 
 ### Create the database (Firestore)
 
