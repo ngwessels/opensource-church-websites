@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/useAuth";
 import { getBuilderHomeHref } from "@/lib/auth/roles";
 import { getMfaResolver, isMfaError } from "@/lib/firebase/mfa";
+import { formatWebAuthnClientError } from "@/lib/webauthn/browser";
 
 const QUERY_ERRORS = {
   signup_closed: "Public signup is closed. Contact your site administrator for an invitation.",
@@ -36,6 +37,7 @@ export function SignInForm({
     signInWithEmail,
     signUpWithEmail,
     signInWithGoogle,
+    signInWithPasskey,
   } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -135,6 +137,19 @@ export function SignInForm({
         return;
       }
       setError(err instanceof Error ? err.message : "Authentication failed.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handlePasskeySignIn() {
+    setError(null);
+    setSubmitting(true);
+    try {
+      await signInWithPasskey();
+      setRedirectAfterAuth(true);
+    } catch (err) {
+      setError(formatWebAuthnClientError(err));
     } finally {
       setSubmitting(false);
     }
@@ -269,6 +284,18 @@ export function SignInForm({
           <span className="bg-card px-2 text-muted-foreground">or</span>
         </div>
       </div>
+
+      {!isSignup && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handlePasskeySignIn}
+          disabled={submitting}
+          className="w-full"
+        >
+          Sign in with a passkey or security key
+        </Button>
+      )}
 
       <Button
         type="button"

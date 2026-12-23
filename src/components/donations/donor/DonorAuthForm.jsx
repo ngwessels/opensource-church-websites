@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/useAuth";
 import { canAccessDonorPortal } from "@/lib/auth/roles";
 import { getMfaResolver, isMfaError } from "@/lib/firebase/mfa";
+import { formatWebAuthnClientError } from "@/lib/webauthn/browser";
 
 const QUERY_ERRORS = {
   staff_account:
@@ -34,6 +35,7 @@ export function DonorAuthForm({ mode = "login" }) {
     signInWithEmail,
     signUpWithEmail,
     signInWithGoogle,
+    signInWithPasskey,
     sendVerificationEmail,
   } = useAuth();
   const [email, setEmail] = useState("");
@@ -96,6 +98,19 @@ export function DonorAuthForm({ mode = "login" }) {
         return;
       }
       setError(err instanceof Error ? err.message : "Authentication failed.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handlePasskeySignIn() {
+    setError(null);
+    setSubmitting(true);
+    try {
+      await signInWithPasskey();
+      setRedirectAfterAuth(true);
+    } catch (err) {
+      setError(formatWebAuthnClientError(err));
     } finally {
       setSubmitting(false);
     }
@@ -214,6 +229,18 @@ export function DonorAuthForm({ mode = "login" }) {
           <span className="bg-card px-2 text-muted-foreground">or</span>
         </div>
       </div>
+
+      {!isSignup && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handlePasskeySignIn}
+          disabled={submitting}
+          className="w-full"
+        >
+          Sign in with a passkey or security key
+        </Button>
+      )}
 
       <Button
         type="button"

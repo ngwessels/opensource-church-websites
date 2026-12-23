@@ -1,0 +1,410 @@
+import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { describe, it } from "node:test";
+
+import {
+  COSE_ALG_EDDSA,
+  COSE_ALG_ES256,
+  COSE_ALG_ML_DSA_44,
+  COSE_ALG_ML_DSA_65,
+  getAdvertisedCoseAlgs,
+  nativeMlDsaSupported,
+} from "./algorithms.js";
+import { encodeCbor } from "./cbor.js";
+import { encodeCosePublicKeyFromJwk } from "./cose.js";
+import { sha256, toBase64Url } from "./encoding.js";
+import { createMemoryWebAuthnStore } from "./memory-store.js";
+import { collectAllowedOrigins, resolveRelyingParty, rpIdFromHostname } from "./rp.js";
+import { createWebAuthnService } from "./service.js";
+import { verifyCredentialSignature } from "./verify.js";
+
+const SITE = { name: "Visitation Parish", canonicalDomain: "https://www.visitationfg.org" };
+const ENV = {
+  NODE_ENV: "production",
+  NEXT_PUBLIC_SITE_URL: "https://www.visitationfg.org",
+  NEXT_PUBLIC_APP_URL: "https://www.visitationfg.org",
+};
+
+function requestFor(origin, host = new URL(origin).host) {
+  return {
+    headers: new Headers({
+      origin,
+      host,
+    }),
+  };
+}
+
+function clientData({ type, challenge, origin }) {
+  return Buffer.from(JSON.stringify({ type, challenge, origin, crossOrigin: false }), "utf8");
+}
+
+function authData({ rpId, flags, signCount, attested }) {
+  const rpIdHash = sha256(rpId);
+  const header = Buffer.alloc(37);
+  rpIdHash.copy(header, 0);
+  header[32] = flags;
+  header.writeUInt32BE(signCount, 33);
+  if (!attested) return header;
+  const credId = attested.credentialId;
+  const credIdLen = Buffer.alloc(2);
+  credIdLen.writeUInt16BE(credId.length, 0);
+  return Buffer.concat([header, Buffer.alloc(16), credIdLen, credId, attested.coseKey]);
+}
+
+function makeEs256() {
+  const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const jwk = publicKey.export({ format: "jwk" });
+  return {
+    alg: COSE_ALG_ES256,
+    privateKey,
+    coseKey: encodeCosePublicKeyFromJwk(jwk, COSE_ALG_ES256),
+    sign(data) {
+      return sign("SHA256", data, { key: privateKey, dsaEncoding: "ieee-p1363" });
+    },
+  };
+}
+
+function makeEd25519() {
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const jwk = publicKey.export({ format: "jwk" });
+  return {
+    alg: COSE_ALG_EDDSA,
+    privateKey,
+    coseKey: encodeCosePublicKeyFromJwk(jwk, COSE_ALG_EDDSA),
+    sign(data) {
+      return sign(null, data, privateKey);
+    },
+  };
+}
+
+function makeMlDsa(alg) {
+  const type = alg === COSE_ALG_ML_DSA_65 ? "ml-dsa-65" : "ml-dsa-44";
+  const { publicKey, privateKey } = generateKeyPairSync(type);
+  const jwk = publicKey.export({ format: "jwk" });
+  return {
+    alg,
+    privateKey,
+    coseKey: encodeCosePublicKeyFromJwk(jwk, alg),
+    sign(data) {
+      return sign(null, data, privateKey);
+    },
+  };
+}
+
+async function registerCredential(service, { uid, origin, rpId, key, label }) {
+  const request = requestFor(origin);
+  const options = await service.createRegistrationOptions({
+    request,
+    siteConfig: SITE,
+    uid,
+    email: `${uid}@example.org`,
+    displayName: uid,
+  });
+  const credentialId = Buffer.alloc(32, 0);
+  Buffer.from(`cred-${uid}-${key.alg}`).copy(credentialId);
+  const attestationObject = encodeCbor(
+    new Map([
+      ["fmt", "none"],
+      ["attStmt", new Map()],
+      [
+        "authData",
+        authData({
+          rpId,
+          flags: 0x41,
+          signCount: 0,
+          attested: { credentialId, coseKey: key.coseKey },
+        }),
+      ],
+    ]),
+  );
+  const body = {
+    challenge: options.challenge,
+    label,
+    rawId: toBase64Url(credentialId),
+    response: {
+      clientDataJSON: toBase64Url(
+        clientData({ type: "webauthn.create", challenge: options.challenge, origin }),
+      ),
+      attestationObject: toBase64Url(attestationObject),
+      transports: ["internal"],
+    },
+  };
+  const credential = await service.verifyRegistration({
+    request,
+    siteConfig: SITE,
+    uid,
+    body,
+  });
+  return { options, credential, credentialId: toBase64Url(credentialId), request };
+}
+
+async function loginWithKey(service, { origin, rpId, key, credentialId, signCount = 1 }) {
+  const request = requestFor(origin);
+  const options = await service.createLoginOptions({ request, siteConfig: SITE });
+  assert.equal("allowCredentials" in options, false);
+  const authenticatorData = authData({ rpId, flags: 0x01, signCount });
+  const client = clientData({ type: "webauthn.get", challenge: options.challenge, origin });
+  const signature = key.sign(Buffer.concat([authenticatorData, sha256(client)]));
+  const body = {
+    challenge: options.challenge,
+    rawId: credentialId,
+    response: {
+      clientDataJSON: toBase64Url(client),
+      authenticatorData: toBase64Url(authenticatorData),
+      signature: toBase64Url(signature),
+    },
+  };
+  const result = await service.verifyLogin({ request, siteConfig: SITE, body });
+  return { options, body, result };
+}
+
+describe("WebAuthn relying party allowlist", () => {
+  it("maps parish hosts to a stable rpID", () => {
+    assert.equal(rpIdFromHostname("www.visitationfg.org"), "visitationfg.org");
+    assert.equal(rpIdFromHostname("stedwardnp.org"), "stedwardnp.org");
+    assert.equal(rpIdFromHostname("localhost"), "localhost");
+  });
+
+  it("allows configured parish origins and matching www/apex companions", () => {
+    const origins = collectAllowedOrigins({
+      siteConfig: SITE,
+      env: ENV,
+      includeLocalDev: false,
+    });
+    assert.ok(origins.includes("https://www.visitationfg.org"));
+    assert.ok(origins.includes("https://visitationfg.org"));
+  });
+
+  it("rejects untrusted Origin and Host headers", () => {
+    assert.throws(
+      () =>
+        resolveRelyingParty({
+          request: requestFor("https://evil.example", "evil.example"),
+          siteConfig: SITE,
+          env: ENV,
+          includeLocalDev: false,
+        }),
+      /webauthn_origin_rejected/,
+    );
+  });
+
+  it("resolves rpName from site config", () => {
+    const rp = resolveRelyingParty({
+      request: requestFor("https://www.visitationfg.org"),
+      siteConfig: SITE,
+      env: ENV,
+      includeLocalDev: false,
+    });
+    assert.equal(rp.rpId, "visitationfg.org");
+    assert.equal(rp.rpName, "Visitation Parish");
+    assert.equal(rp.origin, "https://www.visitationfg.org");
+  });
+});
+
+describe("WebAuthn algorithm advertisement", () => {
+  it("advertises ML-DSA then classical algs when the probe reports native support", () => {
+    assert.deepEqual(getAdvertisedCoseAlgs({ probe: () => true }), [-48, -49, -7, -8]);
+  });
+
+  it("advertises only classical algs when native ML-DSA is unavailable", () => {
+    assert.deepEqual(getAdvertisedCoseAlgs({ probe: () => false }), [-7, -8]);
+  });
+});
+
+describe("WebAuthn registration, login, replay, and revoke", () => {
+  it("registers and signs in with ES256 and EdDSA discoverable credentials", async () => {
+    const store = createMemoryWebAuthnStore();
+    const service = createWebAuthnService({
+      store,
+      env: ENV,
+      probeMlDsa: () => false,
+    });
+    const origin = "https://www.visitationfg.org";
+    const rpId = "visitationfg.org";
+
+    for (const key of [makeEs256(), makeEd25519()]) {
+      const uid = `user-${key.alg}`;
+      const registered = await registerCredential(service, {
+        uid,
+        origin,
+        rpId,
+        key,
+        label: "Laptop passkey",
+      });
+      assert.equal(registered.credential.label, "Laptop passkey");
+      const listed = await service.listCredentials(uid);
+      assert.equal(listed.length, 1);
+
+      const login = await loginWithKey(service, {
+        origin,
+        rpId,
+        key,
+        credentialId: registered.credentialId,
+      });
+      assert.equal(login.result.uid, uid);
+
+      await assert.rejects(
+        () => service.verifyLogin({ request: registered.request, siteConfig: SITE, body: login.body }),
+        /challenge_invalid/,
+      );
+    }
+  });
+
+  it("stores large ML-DSA public keys without truncation", async () => {
+    const store = createMemoryWebAuthnStore();
+    const pub = Buffer.alloc(1952, 7);
+    const coseKey = encodeCbor(
+      new Map([
+        [1, 7],
+        [3, COSE_ALG_ML_DSA_65],
+        [-1, pub],
+      ]),
+    );
+    const publicKey = toBase64Url(coseKey);
+    assert.ok(publicKey.length > 2000);
+    await store.saveCredential({
+      credentialId: "pq-cred",
+      uid: "user-pq",
+      publicKey,
+      alg: COSE_ALG_ML_DSA_65,
+      signCount: 0,
+      label: "PQ key",
+      rpId: "visitationfg.org",
+      createdAt: new Date().toISOString(),
+    });
+    const loaded = await store.getCredential("pq-cred");
+    assert.equal(loaded.publicKey, publicKey);
+    assert.equal(Buffer.from(loaded.publicKey, "base64url").length, coseKey.length);
+  });
+
+  it("registers ML-DSA credentials and verifies assertions through an injected runtime", async () => {
+    const store = createMemoryWebAuthnStore();
+    const fakeKey = {
+      alg: COSE_ALG_ML_DSA_44,
+      coseKey: encodeCbor(
+        new Map([
+          [1, 7],
+          [3, COSE_ALG_ML_DSA_44],
+          [-1, Buffer.alloc(1312, 9)],
+        ]),
+      ),
+      sign() {
+        return Buffer.from("injected-mldsa-signature");
+      },
+    };
+    const service = createWebAuthnService({
+      store,
+      env: ENV,
+      probeMlDsa: () => true,
+      verifyMlDsa: ({ signature }) => signature.equals(Buffer.from("injected-mldsa-signature")),
+    });
+    const advertised = service.advertisedAlgs();
+    assert.deepEqual(advertised, [-48, -49, -7, -8]);
+
+    const registered = await registerCredential(service, {
+      uid: "pq-user",
+      origin: "https://www.visitationfg.org",
+      rpId: "visitationfg.org",
+      key: fakeKey,
+      label: "PQ YubiKey",
+    });
+    assert.equal(registered.credential.alg, COSE_ALG_ML_DSA_44);
+
+    const login = await loginWithKey(service, {
+      origin: "https://www.visitationfg.org",
+      rpId: "visitationfg.org",
+      key: fakeKey,
+      credentialId: registered.credentialId,
+    });
+    assert.equal(login.result.uid, "pq-user");
+  });
+
+  it("fails closed when verifying ML-DSA without native support or an injected verifier", () => {
+    assert.throws(
+      () =>
+        verifyCredentialSignature({
+          alg: COSE_ALG_ML_DSA_44,
+          publicKey: toBase64Url(
+            encodeCbor(
+              new Map([
+                [1, 7],
+                [3, COSE_ALG_ML_DSA_44],
+                [-1, Buffer.alloc(1312, 1)],
+              ]),
+            ),
+          ),
+          data: Buffer.from("data"),
+          signature: Buffer.from("sig"),
+          runtime: { probeMlDsa: () => false },
+        }),
+      /mldsa_runtime_unavailable/,
+    );
+  });
+
+  it("rejects cross-user revocation and missing credentials", async () => {
+    const store = createMemoryWebAuthnStore();
+    const service = createWebAuthnService({ store, env: ENV, probeMlDsa: () => false });
+    const key = makeEs256();
+    const registered = await registerCredential(service, {
+      uid: "owner",
+      origin: "https://www.visitationfg.org",
+      rpId: "visitationfg.org",
+      key,
+      label: "Owner key",
+    });
+
+    await assert.rejects(
+      () => service.revokeCredential("intruder", registered.credentialId),
+      (err) => err.status === 403,
+    );
+    await assert.rejects(
+      () => service.revokeCredential("owner", "missing-credential"),
+      (err) => err.status === 404,
+    );
+    await service.revokeCredential("owner", registered.credentialId);
+    const listed = await service.listCredentials("owner");
+    assert.equal(listed.length, 0);
+  });
+
+  it("rejects login from an untrusted origin even with a valid credential", async () => {
+    const store = createMemoryWebAuthnStore();
+    const service = createWebAuthnService({ store, env: ENV, probeMlDsa: () => false });
+    await assert.rejects(
+      () =>
+        service.createLoginOptions({
+          request: requestFor("https://attacker.example", "attacker.example"),
+          siteConfig: SITE,
+        }),
+      /webauthn_origin_rejected/,
+    );
+  });
+});
+
+describe("Native ML-DSA verification", { skip: !nativeMlDsaSupported() }, () => {
+  it("registers and verifies ML-DSA-44 and ML-DSA-65 assertions natively", async () => {
+    const store = createMemoryWebAuthnStore();
+    const service = createWebAuthnService({
+      store,
+      env: ENV,
+      probeMlDsa: () => true,
+    });
+    for (const alg of [COSE_ALG_ML_DSA_44, COSE_ALG_ML_DSA_65]) {
+      const key = makeMlDsa(alg);
+      const uid = `native-${alg}`;
+      const registered = await registerCredential(service, {
+        uid,
+        origin: "https://www.visitationfg.org",
+        rpId: "visitationfg.org",
+        key,
+        label: "Native PQ",
+      });
+      const login = await loginWithKey(service, {
+        origin: "https://www.visitationfg.org",
+        rpId: "visitationfg.org",
+        key,
+        credentialId: registered.credentialId,
+      });
+      assert.equal(login.result.uid, uid);
+    }
+  });
+});

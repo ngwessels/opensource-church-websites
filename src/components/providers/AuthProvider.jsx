@@ -7,6 +7,7 @@ import {
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
+  signInWithCustomToken,
   signInWithPopup,
   signOut,
   updatePassword,
@@ -164,6 +165,16 @@ export function AuthProvider({ children }) {
     setLoading(false);
   }, []);
 
+  const signInWithPasskey = useCallback(async () => {
+    const { signInWithPasskey: runPasskeyCeremony } = await import("@/lib/webauthn/browser");
+    const { customToken } = await runPasskeyCeremony();
+    const { getFirebaseAuth } = await import("@/lib/firebase/auth");
+    const auth = getFirebaseAuth();
+    const credential = await signInWithCustomToken(auth, customToken);
+    setUser(credential.user);
+    setLoading(false);
+  }, []);
+
   const logOut = useCallback(async () => {
     const { getFirebaseAuth } = await import("@/lib/firebase/auth");
     setAuthError(null);
@@ -212,6 +223,7 @@ export function AuthProvider({ children }) {
       signInWithEmail,
       signUpWithEmail,
       signInWithGoogle,
+      signInWithPasskey,
       logOut,
       sendPasswordReset,
       updateUserPassword,
@@ -228,6 +240,7 @@ export function AuthProvider({ children }) {
       signInWithEmail,
       signUpWithEmail,
       signInWithGoogle,
+      signInWithPasskey,
       logOut,
       sendPasswordReset,
       updateUserPassword,
