@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { MfaSignInChallenge } from "@/components/account/MfaSignInChallenge";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/useAuth";
+import { readAuthFormValues } from "@/lib/auth/form-fields";
 import { getBuilderHomeHref } from "@/lib/auth/roles";
 import { getMfaResolver, isMfaError } from "@/lib/firebase/mfa";
 import { formatWebAuthnClientError } from "@/lib/webauthn/browser";
@@ -19,14 +20,16 @@ const QUERY_ERRORS = {
     "You do not have permission to access the website builder or donations area. Contact your administrator.",
 };
 
+const AUTH_INPUT_CLASS = "h-11 px-3 text-base md:text-sm";
+
 export function SignInForm({
   mode = "login",
   redirectTo = "/builder/edit",
   authRedirectMode = "default",
   hideDefaultHeader = false,
+  queryError = null,
 }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const {
     user,
     userRole,
@@ -49,8 +52,8 @@ export function SignInForm({
   const [redirectAfterAuth, setRedirectAfterAuth] = useState(false);
 
   const isSignup = mode === "signup";
-  const queryError = searchParams.get("error");
   const queryMessage = queryError ? QUERY_ERRORS[queryError] : null;
+  const formId = isSignup ? "staff-signup" : "staff-signin";
 
   useEffect(() => {
     if (authError) {
@@ -116,15 +119,20 @@ export function SignInForm({
     setError(null);
     setSubmitting(true);
 
+    const values = readAuthFormValues(event.currentTarget, { email, password, displayName });
+    setEmail(values.email);
+    setPassword(values.password);
+    setDisplayName(values.displayName);
+
     try {
       if (isSignup) {
         if (siteInitialized) {
           setError(QUERY_ERRORS.signup_closed);
           return;
         }
-        await signUpWithEmail(email, password, displayName || undefined);
+        await signUpWithEmail(values.email, values.password, values.displayName || undefined);
       } else {
-        await signInWithEmail(email, password);
+        await signInWithEmail(values.email, values.password);
       }
       if (immediateRedirect) {
         setRedirectAfterAuth(true);
@@ -182,17 +190,9 @@ export function SignInForm({
     setError(null);
   }
 
-  if (configured === null || siteInitialized === null) {
+  if (configured === false) {
     return (
-      <div className="w-full max-w-md space-y-6">
-        <p className="text-sm text-muted-foreground">Loading…</p>
-      </div>
-    );
-  }
-
-  if (!configured) {
-    return (
-      <div className="w-full max-w-md">
+      <div className="w-full">
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           Firebase is not configured. Copy <code>.env.example</code> to{" "}
           <code>.env.local</code> and add your Firebase credentials.
@@ -211,16 +211,19 @@ export function SignInForm({
     );
   }
 
-  const showSignupLink = !isSignup && !siteInitialized;
+  const showSignupLink = !isSignup && siteInitialized === false;
 
   return (
-    <div className="w-full max-w-md space-y-6">
+    <div className="w-full space-y-6">
       {!hideDefaultHeader && (
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">
+          <h1
+            className="text-2xl font-semibold tracking-tight text-foreground"
+            style={{ fontFamily: "var(--font-theme-display), ui-serif, Georgia, serif" }}
+          >
             {isSignup ? "Create an account" : "Sign in"}
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
             {isSignup
               ? "Set up access to manage your church website."
               : "Access your church website builder."}
@@ -228,16 +231,26 @@ export function SignInForm({
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form
+        id={formId}
+        name={formId}
+        method="post"
+        action="#"
+        onSubmit={handleSubmit}
+        className="space-y-4"
+      >
         {isSignup && (
           <div className="space-y-2">
             <Label htmlFor="displayName">Name</Label>
             <Input
               id="displayName"
+              name="name"
               type="text"
+              autoComplete="name"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="Jane Doe"
+              className={AUTH_INPUT_CLASS}
             />
           </div>
         )}
@@ -246,11 +259,14 @@ export function SignInForm({
           <Label htmlFor="email">Email</Label>
           <Input
             id="email"
+            name="email"
             type="email"
+            autoComplete={isSignup ? "email" : "username"}
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@church.org"
+            className={AUTH_INPUT_CLASS}
           />
         </div>
 
@@ -258,12 +274,15 @@ export function SignInForm({
           <Label htmlFor="password">Password</Label>
           <Input
             id="password"
+            name="password"
             type="password"
+            autoComplete={isSignup ? "new-password" : "current-password"}
             required
             minLength={6}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="••••••••"
+            className={AUTH_INPUT_CLASS}
           />
         </div>
 
@@ -271,7 +290,11 @@ export function SignInForm({
           <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
         )}
 
-        <Button type="submit" disabled={submitting || (isSignup && siteInitialized)} className="w-full">
+        <Button
+          type="submit"
+          disabled={submitting || (isSignup && siteInitialized)}
+          className="h-11 w-full"
+        >
           {submitting ? "Please wait…" : isSignup ? "Create account" : "Sign in"}
         </Button>
       </form>
@@ -291,7 +314,7 @@ export function SignInForm({
           variant="outline"
           onClick={handlePasskeySignIn}
           disabled={submitting}
-          className="w-full"
+          className="h-11 w-full"
         >
           Sign in with a passkey or security key
         </Button>
@@ -302,7 +325,7 @@ export function SignInForm({
         variant="outline"
         onClick={handleGoogleSignIn}
         disabled={submitting}
-        className="w-full"
+        className="h-11 w-full"
       >
         Continue with Google
       </Button>

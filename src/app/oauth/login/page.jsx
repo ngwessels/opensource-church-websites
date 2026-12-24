@@ -1,18 +1,13 @@
-import { Suspense } from "react";
-
+import { AuthPage } from "@/components/auth/AuthPage";
 import { OAuthSignInForm } from "@/components/oauth/OAuthSignInForm";
-import { Card, CardContent } from "@/components/ui/card";
 
-export default function OAuthLoginPage() {
+export default async function OAuthLoginPage({ searchParams }) {
+  const params = await searchParams;
+  const queryError = typeof params?.error === "string" ? params.error : null;
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-muted to-accent/30 px-4 py-12">
-      <Card className="relative z-10 w-full max-w-md shadow-lg">
-        <CardContent className="p-8">
-          <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-            <OAuthSignInForm />
-          </Suspense>
-        </CardContent>
-      </Card>
-    </div>
+    <AuthPage eyebrow="MCP access" footer="Secure access to authorize parish tools.">
+      <OAuthSignInForm queryError={queryError} />
+    </AuthPage>
   );
 }
