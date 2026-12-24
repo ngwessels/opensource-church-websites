@@ -11,8 +11,9 @@ import {
   nativeMlDsaSupported,
 } from "./algorithms.js";
 import { encodeCbor } from "./cbor.js";
-import { encodeCosePublicKeyFromJwk } from "./cose.js";
+import { encodeCosePublicKeyFromJwk, parseCosePublicKey } from "./cose.js";
 import { sha256, toBase64Url } from "./encoding.js";
+import { verifyAssertion } from "./verify.js";
 import { createMemoryWebAuthnStore } from "./memory-store.js";
 import {
   collectAllowedOrigins,
@@ -65,6 +66,10 @@ function makeEs256() {
     privateKey,
     coseKey: encodeCosePublicKeyFromJwk(jwk, COSE_ALG_ES256),
     sign(data) {
+      // WebAuthn / CTAP ES256 assertions are ASN.1 DER, as YubiKeys produce.
+      return sign("SHA256", data, privateKey);
+    },
+    signP1363(data) {
       return sign("SHA256", data, { key: privateKey, dsaEncoding: "ieee-p1363" });
     },
   };
@@ -144,13 +149,44 @@ async function registerCredential(service, { uid, origin, rpId, key, label }) {
   return { options, credential, credentialId: toBase64Url(credentialId), request };
 }
 
-async function loginWithKey(service, { origin, rpId, key, credentialId, signCount = 1 }) {
+/**
+ * Encode an ES256 COSE_Key the way a YubiKey / CTAP authenticator does:
+ * definite-length map, integer labels, 32-byte x/y coordinates.
+ * @param {import('node:crypto').JsonWebKey} jwk
+ */
+function encodeYubiKeyEs256CoseKey(jwk) {
+  const x = Buffer.from(jwk.x, "base64url");
+  const y = Buffer.from(jwk.y, "base64url");
+  return Buffer.concat([
+    Buffer.from([0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20]),
+    x,
+    Buffer.from([0x22, 0x58, 0x20]),
+    y,
+  ]);
+}
+
+function derEcdsaSignatureHasLeadingZero(signature) {
+  if (signature[0] !== 0x30) return false;
+  let offset = 2;
+  if (signature[1] & 0x80) offset += signature[1] & 0x7f;
+  for (let i = 0; i < 2; i += 1) {
+    if (signature[offset] !== 0x02) return false;
+    const len = signature[offset + 1];
+    const intStart = offset + 2;
+    if (signature[intStart] === 0x00) return true;
+    offset = intStart + len;
+  }
+  return false;
+}
+
+async function loginWithKey(service, { origin, rpId, key, credentialId, signCount = 1, flags = 0x01, signer }) {
   const request = requestFor(origin);
   const options = await service.createLoginOptions({ request, siteConfig: SITE });
   assert.equal("allowCredentials" in options, false);
-  const authenticatorData = authData({ rpId, flags: 0x01, signCount });
+  const authenticatorData = authData({ rpId, flags, signCount });
   const client = clientData({ type: "webauthn.get", challenge: options.challenge, origin });
-  const signature = key.sign(Buffer.concat([authenticatorData, sha256(client)]));
+  const signFn = signer ?? key.sign.bind(key);
+  const signature = signFn(Buffer.concat([authenticatorData, sha256(client)]));
   const body = {
     challenge: options.challenge,
     rawId: credentialId,
@@ -514,6 +550,167 @@ describe("WebAuthn registration, login, replay, and revoke", () => {
           siteConfig: SITE,
         }),
       /webauthn_origin_rejected/,
+    );
+  });
+});
+
+describe("Real-world YubiKey / WebAuthn ES256 payloads", () => {
+  it("parses a CTAP-style ES256 COSE public key from raw authenticator bytes", () => {
+    const { publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+    const jwk = publicKey.export({ format: "jwk" });
+    const coseKey = encodeYubiKeyEs256CoseKey(jwk);
+    const parsed = parseCosePublicKey(coseKey);
+    assert.equal(parsed.alg, COSE_ALG_ES256);
+    assert.equal(parsed.jwk.x, jwk.x);
+    assert.equal(parsed.jwk.y, jwk.y);
+  });
+
+  it("registers a YubiKey-style credential and verifies a DER assertion from visitationfg.org", async () => {
+    const store = createMemoryWebAuthnStore();
+    const service = createWebAuthnService({
+      store,
+      env: ENV,
+      probeMlDsa: () => false,
+    });
+    const origin = "https://visitationfg.org";
+    const rpId = "visitationfg.org";
+    const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+    const jwk = publicKey.export({ format: "jwk" });
+    const key = {
+      alg: COSE_ALG_ES256,
+      coseKey: encodeYubiKeyEs256CoseKey(jwk),
+      sign(data) {
+        return sign("SHA256", data, privateKey);
+      },
+    };
+
+    const registered = await registerCredential(service, {
+      uid: "nate",
+      origin,
+      rpId,
+      key,
+      label: "YubiKey 5 NFC",
+    });
+    const stored = await store.getCredential(registered.credentialId);
+    assert.equal(stored.alg, COSE_ALG_ES256);
+    const storedKey = parseCosePublicKey(Buffer.from(stored.publicKey, "base64url"));
+    assert.equal(storedKey.jwk.x, jwk.x);
+    assert.equal(storedKey.jwk.y, jwk.y);
+
+    const login = await loginWithKey(service, {
+      origin,
+      rpId,
+      key,
+      credentialId: registered.credentialId,
+      flags: 0x05,
+      signCount: 1,
+    });
+    assert.equal(login.result.uid, "nate");
+    const signature = Buffer.from(login.body.response.signature, "base64url");
+    assert.equal(signature[0], 0x30);
+    assert.notEqual(signature.length, 64);
+  });
+
+  it("verifies a DER ES256 signature whose r or s needed a leading 0x00", async () => {
+    const origin = "https://visitationfg.org";
+    const rpId = "visitationfg.org";
+    const rp = resolveRelyingParty({
+      request: requestFor(origin),
+      siteConfig: SITE,
+      env: ENV,
+      includeLocalDev: false,
+    });
+    const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+    const jwk = publicKey.export({ format: "jwk" });
+    const coseKey = encodeYubiKeyEs256CoseKey(jwk);
+    const parsed = parseCosePublicKey(coseKey);
+
+    let signature;
+    let authenticatorData;
+    let client;
+    let challenge;
+    for (let attempt = 0; attempt < 64; attempt += 1) {
+      challenge = toBase64Url(Buffer.alloc(32, attempt + 1));
+      authenticatorData = authData({ rpId, flags: 0x05, signCount: attempt + 1 });
+      client = clientData({ type: "webauthn.get", challenge, origin });
+      signature = sign("SHA256", Buffer.concat([authenticatorData, sha256(client)]), privateKey);
+      if (derEcdsaSignatureHasLeadingZero(signature)) break;
+    }
+    assert.equal(derEcdsaSignatureHasLeadingZero(signature), true);
+
+    const verified = verifyAssertion({
+      authenticatorData: toBase64Url(authenticatorData),
+      clientDataJSON: toBase64Url(client),
+      signature: toBase64Url(signature),
+      expectedChallenge: challenge,
+      rp,
+      credential: {
+        publicKey: parsed.publicKeyBase64Url,
+        alg: COSE_ALG_ES256,
+        signCount: 0,
+      },
+    });
+    assert.equal(verified.signCount > 0, true);
+  });
+
+  it("still accepts IEEE P1363 ES256 signatures", async () => {
+    const store = createMemoryWebAuthnStore();
+    const service = createWebAuthnService({ store, env: ENV, probeMlDsa: () => false });
+    const key = makeEs256();
+    const registered = await registerCredential(service, {
+      uid: "p1363-user",
+      origin: "https://www.visitationfg.org",
+      rpId: "visitationfg.org",
+      key,
+      label: "Raw signature client",
+    });
+    const login = await loginWithKey(service, {
+      origin: "https://www.visitationfg.org",
+      rpId: "visitationfg.org",
+      key,
+      credentialId: registered.credentialId,
+      signer: (data) => key.signP1363(data),
+    });
+    assert.equal(login.result.uid, "p1363-user");
+  });
+
+  it("rejects a tampered YubiKey DER assertion signature", async () => {
+    const store = createMemoryWebAuthnStore();
+    const service = createWebAuthnService({ store, env: ENV, probeMlDsa: () => false });
+    const key = makeEs256();
+    const registered = await registerCredential(service, {
+      uid: "tamper-user",
+      origin: "https://visitationfg.org",
+      rpId: "visitationfg.org",
+      key,
+      label: "YubiKey 5 NFC",
+    });
+    const request = requestFor("https://visitationfg.org");
+    const options = await service.createLoginOptions({ request, siteConfig: SITE });
+    const authenticatorData = authData({ rpId: "visitationfg.org", flags: 0x05, signCount: 1 });
+    const client = clientData({
+      type: "webauthn.get",
+      challenge: options.challenge,
+      origin: "https://visitationfg.org",
+    });
+    const signature = Buffer.from(key.sign(Buffer.concat([authenticatorData, sha256(client)])));
+    signature[signature.length - 1] ^= 0xff;
+    await assert.rejects(
+      () =>
+        service.verifyLogin({
+          request,
+          siteConfig: SITE,
+          body: {
+            challenge: options.challenge,
+            rawId: registered.credentialId,
+            response: {
+              clientDataJSON: toBase64Url(client),
+              authenticatorData: toBase64Url(authenticatorData),
+              signature: toBase64Url(signature),
+            },
+          },
+        }),
+      /assertion_signature_invalid/,
     );
   });
 });

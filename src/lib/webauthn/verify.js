@@ -134,7 +134,7 @@ export function verifyCredentialSignature(input) {
   const alg = Number(input.alg);
   if (alg === COSE_ALG_ES256) {
     const key = importStoredPublicKey(input.publicKey, alg);
-    return cryptoVerify("SHA256", input.data, { key, dsaEncoding: "ieee-p1363" }, input.signature);
+    return verifyEs256Signature(key, input.data, input.signature);
   }
   if (alg === COSE_ALG_EDDSA) {
     const key = importStoredPublicKey(input.publicKey, alg);
@@ -153,6 +153,28 @@ export function verifyCredentialSignature(input) {
     return cryptoVerify(null, input.data, key, input.signature);
   }
   throw new Error("cose_alg_unsupported");
+}
+
+/**
+ * WebAuthn ES256 assertion signatures are ASN.1 DER `Ecdsa-Sig-Value`
+ * (RFC 3279), which is what YubiKeys and other CTAP authenticators return.
+ * IEEE P1363 (raw r||s) is also accepted.
+ *
+ * @param {import('node:crypto').KeyObject} key
+ * @param {Buffer} data
+ * @param {Buffer} signature
+ */
+function verifyEs256Signature(key, data, signature) {
+  for (const dsaEncoding of ["der", "ieee-p1363"]) {
+    try {
+      if (cryptoVerify("SHA256", data, { key, dsaEncoding }, signature)) {
+        return true;
+      }
+    } catch {
+      // Wrong encoding or malformed signature: try the other form.
+    }
+  }
+  return false;
 }
 
 /**
