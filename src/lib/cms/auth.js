@@ -6,6 +6,7 @@ import { canManageDonations } from "@/lib/auth/roles";
 import { getFirebaseAdminFirestore } from "@/lib/firebase/admin";
 import { hashMcpToken } from "@/lib/mcp/tokens.server";
 import { COLLECTIONS, MCP_SUBCOLLECTION } from "@/lib/firestore/paths";
+import { assertPasskeyStepUp } from "@/lib/webauthn/step-up.server";
 
 export const mcpAuthStorage = new AsyncLocalStorage();
 
@@ -140,6 +141,7 @@ export async function getAdminUserFromRequest(request) {
   const { verifyFirebaseIdToken } = await import("@/lib/firebase/admin-auth");
   const decoded = await verifyFirebaseIdToken(idToken);
   await requireAdmin(decoded.uid);
+  await assertPasskeyStepUp(decoded);
   return decoded;
 }
 
@@ -166,6 +168,7 @@ export async function getFinanceOrAdminActorFromRequest(request) {
   const { verifyFirebaseIdToken } = await import("@/lib/firebase/admin-auth");
   const decoded = await verifyFirebaseIdToken(idToken);
   await requireFinanceOrAdmin(decoded.uid);
+  await assertPasskeyStepUp(decoded);
   const { getActorFromDecodedToken } = await import("@/lib/audit/actor.server");
   return getActorFromDecodedToken(decoded);
 }
@@ -179,5 +182,6 @@ export async function getFinanceOrAdminUserFromRequest(request) {
   const { verifyFirebaseIdToken } = await import("@/lib/firebase/admin-auth");
   const decoded = await verifyFirebaseIdToken(idToken);
   await requireFinanceOrAdmin(decoded.uid);
+  await assertPasskeyStepUp(decoded);
   return decoded;
 }

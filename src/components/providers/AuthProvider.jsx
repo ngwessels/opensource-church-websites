@@ -61,8 +61,40 @@ export function AuthProvider({ children }) {
   const [userRole, setUserRole] = useState(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState(null);
+  const [passkeyStepUpRequired, setPasskeyStepUpRequired] = useState(false);
+  const [passkeyStepUpPending, setPasskeyStepUpPending] = useState(false);
+  const [secondFactorMethods, setSecondFactorMethods] = useState({ passkey: false, totp: false });
   // null until client mount — avoids SSR/client env mismatch hydration errors
   const [configured, setConfigured] = useState(null);
+
+  const refreshPasskeyStepUp = useCallback(async (nextUser) => {
+    if (!nextUser) {
+      setPasskeyStepUpRequired(false);
+      setPasskeyStepUpPending(false);
+      setSecondFactorMethods({ passkey: false, totp: false });
+      return { required: false, satisfied: true };
+    }
+    setPasskeyStepUpPending(true);
+    try {
+      const token = await nextUser.getIdToken();
+      const { getPasskeyStepUpStatus } = await import("@/lib/webauthn/browser");
+      const status = await getPasskeyStepUpStatus(token);
+      const required = status?.required === true && status?.satisfied !== true;
+      setPasskeyStepUpRequired(required);
+      setSecondFactorMethods({
+        passkey: status?.methods?.passkey === true || status?.credentialCount > 0,
+        totp: status?.methods?.totp === true || status?.totpEnabled === true,
+      });
+      return status;
+    } catch (err) {
+      console.warn("[auth] passkey step-up status failed", err);
+      setPasskeyStepUpRequired(true);
+      setSecondFactorMethods({ passkey: true, totp: true });
+      return { required: true, satisfied: false };
+    } finally {
+      setPasskeyStepUpPending(false);
+    }
+  }, []);
 
   useEffect(() => {
     setConfigured(isFirebaseConfigured());
@@ -87,7 +119,9 @@ export function AuthProvider({ children }) {
         setAuthError(null);
         if (nextUser) {
           setUser(nextUser);
+          setPasskeyStepUpPending(true);
           setLoading(false);
+          void refreshPasskeyStepUp(nextUser);
 
           void (async () => {
             try {
@@ -129,6 +163,9 @@ export function AuthProvider({ children }) {
         } else {
           setUserRole(null);
           setUser(null);
+          setPasskeyStepUpRequired(false);
+          setPasskeyStepUpPending(false);
+          setSecondFactorMethods({ passkey: false, totp: false });
           setLoading(false);
         }
       });
@@ -136,7 +173,7 @@ export function AuthProvider({ children }) {
 
     initAuth().catch(() => setLoading(false));
     return () => unsubscribe();
-  }, [configured, profileBootstrapMode]);
+  }, [configured, profileBootstrapMode, refreshPasskeyStepUp]);
 
   const signInWithEmail = useCallback(async (email, password) => {
     const { getFirebaseAuth } = await import("@/lib/firebase/auth");
@@ -144,7 +181,8 @@ export function AuthProvider({ children }) {
     const credential = await signInWithEmailAndPassword(auth, email, password);
     setUser(credential.user);
     setLoading(false);
-  }, []);
+    await refreshPasskeyStepUp(credential.user);
+  }, [refreshPasskeyStepUp]);
 
   const signUpWithEmail = useCallback(async (email, password, displayName) => {
     const { getFirebaseAuth } = await import("@/lib/firebase/auth");
@@ -163,15 +201,22 @@ export function AuthProvider({ children }) {
     const credential = await signInWithPopup(auth, new GoogleAuthProvider());
     setUser(credential.user);
     setLoading(false);
-  }, []);
+    await refreshPasskeyStepUp(credential.user);
+  }, [refreshPasskeyStepUp]);
 
   const signInWithPasskey = useCallback(async () => {
-    const { signInWithPasskey: runPasskeyCeremony } = await import("@/lib/webauthn/browser");
-    const { customToken } = await runPasskeyCeremony();
+    const { signInWithPasskey: runPasskeyCeremony, completePasskeyLoginGrant } = await import(
+      "@/lib/webauthn/browser"
+    );
+    const { customToken, stepUpGrant } = await runPasskeyCeremony();
     const { getFirebaseAuth } = await import("@/lib/firebase/auth");
     const auth = getFirebaseAuth();
     const credential = await signInWithCustomToken(auth, customToken);
+    const idToken = await credential.user.getIdToken();
+    await completePasskeyLoginGrant(idToken, stepUpGrant);
     setUser(credential.user);
+    setPasskeyStepUpRequired(false);
+    setPasskeyStepUpPending(false);
     setLoading(false);
   }, []);
 
@@ -179,7 +224,40 @@ export function AuthProvider({ children }) {
     const { getFirebaseAuth } = await import("@/lib/firebase/auth");
     setAuthError(null);
     setUserRole(null);
+    setPasskeyStepUpRequired(false);
+    setPasskeyStepUpPending(false);
+    setSecondFactorMethods({ passkey: false, totp: false });
     await signOut(getFirebaseAuth());
+  }, []);
+
+  const completePasskeyStepUp = useCallback(async () => {
+    const { getFirebaseAuth } = await import("@/lib/firebase/auth");
+    const auth = getFirebaseAuth();
+    if (!auth.currentUser) throw new Error("Not signed in.");
+    const token = await auth.currentUser.getIdToken();
+    const { completePasskeyStepUp: runStepUp } = await import("@/lib/webauthn/browser");
+    await runStepUp(token);
+    setPasskeyStepUpRequired(false);
+  }, []);
+
+  const completePasskeyRecovery = useCallback(async (code) => {
+    const { getFirebaseAuth } = await import("@/lib/firebase/auth");
+    const auth = getFirebaseAuth();
+    if (!auth.currentUser) throw new Error("Not signed in.");
+    const token = await auth.currentUser.getIdToken();
+    const { completePasskeyRecovery: runRecovery } = await import("@/lib/webauthn/browser");
+    await runRecovery(token, code);
+    setPasskeyStepUpRequired(false);
+  }, []);
+
+  const completeTotpStepUp = useCallback(async (code) => {
+    const { getFirebaseAuth } = await import("@/lib/firebase/auth");
+    const auth = getFirebaseAuth();
+    if (!auth.currentUser) throw new Error("Not signed in.");
+    const token = await auth.currentUser.getIdToken();
+    const { completeTotpStepUp: runTotp } = await import("@/lib/totp/browser");
+    await runTotp(token, code);
+    setPasskeyStepUpRequired(false);
   }, []);
 
   const sendPasswordReset = useCallback(async (email) => {
@@ -219,11 +297,18 @@ export function AuthProvider({ children }) {
       loading,
       configured,
       authError,
+      passkeyStepUpRequired,
+      passkeyStepUpPending,
+      secondFactorMethods,
       clearAuthError,
       signInWithEmail,
       signUpWithEmail,
       signInWithGoogle,
       signInWithPasskey,
+      completePasskeyStepUp,
+      completePasskeyRecovery,
+      completeTotpStepUp,
+      refreshPasskeyStepUp,
       logOut,
       sendPasswordReset,
       updateUserPassword,
@@ -236,11 +321,18 @@ export function AuthProvider({ children }) {
       loading,
       configured,
       authError,
+      passkeyStepUpRequired,
+      passkeyStepUpPending,
+      secondFactorMethods,
       clearAuthError,
       signInWithEmail,
       signUpWithEmail,
       signInWithGoogle,
       signInWithPasskey,
+      completePasskeyStepUp,
+      completePasskeyRecovery,
+      completeTotpStepUp,
+      refreshPasskeyStepUp,
       logOut,
       sendPasswordReset,
       updateUserPassword,

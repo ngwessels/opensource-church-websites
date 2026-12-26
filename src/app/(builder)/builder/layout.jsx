@@ -15,7 +15,7 @@ function isFinanceAllowedPath(pathname) {
 }
 
 export default function BuilderLayout({ children }) {
-  const { user, loading, configured } = useAuth();
+  const { user, loading, configured, passkeyStepUpRequired, passkeyStepUpPending } = useAuth();
   const { canAccessBuilder, isFinance, loading: profileLoading, profileReady } = useUserProfile();
   const router = useRouter();
   const pathname = usePathname();
@@ -25,6 +25,12 @@ export default function BuilderLayout({ children }) {
       router.replace("/login");
     }
   }, [user, loading, configured, router]);
+
+  useEffect(() => {
+    if (!loading && configured && user && !passkeyStepUpPending && passkeyStepUpRequired) {
+      router.replace("/login");
+    }
+  }, [user, loading, configured, passkeyStepUpPending, passkeyStepUpRequired, router]);
 
   useEffect(() => {
     if (!loading && profileReady && configured && user && !canAccessBuilder) {
@@ -39,7 +45,12 @@ export default function BuilderLayout({ children }) {
     }
   }, [profileReady, isFinance, pathname, router]);
 
-  if (loading || configured === null || (user && !profileReady && profileLoading)) {
+  if (
+    loading ||
+    configured === null ||
+    passkeyStepUpPending ||
+    (user && !profileReady && profileLoading)
+  ) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-muted text-muted-foreground">
         Loading…
@@ -57,7 +68,7 @@ export default function BuilderLayout({ children }) {
     );
   }
 
-  if (!user || !canAccessBuilder) return null;
+  if (!user || passkeyStepUpRequired || !canAccessBuilder) return null;
 
   if (isFinance && pathname && !isFinanceAllowedPath(pathname)) return null;
 

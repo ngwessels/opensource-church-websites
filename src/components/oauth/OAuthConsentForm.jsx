@@ -3,21 +3,25 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { PasskeyStepUpChallenge } from "@/components/auth/PasskeyStepUpChallenge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 
 export function OAuthConsentForm() {
   const router = useRouter();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, passkeyStepUpRequired, passkeyStepUpPending } = useAuth();
   const [pending, setPending] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (authLoading) return;
+    if (authLoading || passkeyStepUpPending) return;
     if (!user) {
       router.replace("/oauth/login");
+      return;
+    }
+    if (passkeyStepUpRequired) {
       return;
     }
 
@@ -35,7 +39,7 @@ export function OAuthConsentForm() {
     }
 
     loadPending();
-  }, [user, authLoading, router]);
+  }, [user, authLoading, router, passkeyStepUpPending, passkeyStepUpRequired]);
 
   async function handleConsent(action) {
     setSubmitting(true);
@@ -65,7 +69,15 @@ export function OAuthConsentForm() {
     }
   }
 
-  if (authLoading || loading) {
+  if (authLoading || passkeyStepUpPending) {
+    return <p className="text-sm text-muted-foreground">Loading authorization request…</p>;
+  }
+
+  if (user && passkeyStepUpRequired) {
+    return <PasskeyStepUpChallenge onSuccess={() => window.location.reload()} />;
+  }
+
+  if (loading) {
     return <p className="text-sm text-muted-foreground">Loading authorization request…</p>;
   }
 

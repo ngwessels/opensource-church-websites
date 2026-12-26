@@ -3,6 +3,7 @@
 import { McpSection } from "@/components/account/McpSection";
 import { MfaSection } from "@/components/account/MfaSection";
 import { PasskeysSection } from "@/components/account/PasskeysSection";
+import { TotpSection } from "@/components/account/TotpSection";
 import { ProfileSection } from "@/components/account/ProfileSection";
 import { SecuritySection } from "@/components/account/SecuritySection";
 import { useUserProfile } from "@/hooks/useUserProfile";
@@ -29,6 +30,7 @@ export function AccountPage() {
       <ProfileSection role={role} />
       <SecuritySection />
       <PasskeysSection />
+      <TotpSection />
       <MfaSection />
       {role === "admin" && <McpSection />}
     </div>

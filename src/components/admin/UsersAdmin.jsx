@@ -63,6 +63,7 @@ export function UsersAdmin({ users }) {
   const [status, setStatus] = useState(null);
   const [roleUpdating, setRoleUpdating] = useState(null);
   const [removing, setRemoving] = useState(null);
+  const [resettingPasskeys, setResettingPasskeys] = useState(null);
   const [copied, setCopied] = useState(false);
 
   async function getAuthHeaders() {
@@ -188,6 +189,42 @@ export function UsersAdmin({ users }) {
       });
     } finally {
       setRemoving(null);
+    }
+  }
+
+  async function handleResetPasskeys(target) {
+    const label = target.displayName || target.email || "this user";
+    if (
+      !window.confirm(
+        `Reset passkeys, security keys, and authenticator app for ${label}? They will be able to sign in with email or Google until they enroll a second factor again.`,
+      )
+    ) {
+      return;
+    }
+    setResettingPasskeys(target.id);
+    clearStatus();
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch("/api/admin/users", {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ uid: target.id, resetPasskeys: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to reset second factors");
+      setStatus({
+        type: "success",
+        title: "Second factors reset",
+        description: `${label} can sign in without a passkey or authenticator until they enroll again.`,
+      });
+    } catch (err) {
+      setStatus({
+        type: "error",
+        title: "Could not reset second factors",
+        description: err instanceof Error ? err.message : "Failed to reset second factors",
+      });
+    } finally {
+      setResettingPasskeys(null);
     }
   }
 
@@ -330,7 +367,7 @@ export function UsersAdmin({ users }) {
                 {staffUsers.map((u) => {
                   const isFounder = u.id === founderId;
                   const isSelf = u.id === user?.uid;
-                  const busy = roleUpdating === u.id || removing === u.id;
+                  const busy = roleUpdating === u.id || removing === u.id || resettingPasskeys === u.id;
                   const removeBlockedReason = isFounder
                     ? "The original site owner cannot be removed."
                     : isSelf
@@ -391,6 +428,17 @@ export function UsersAdmin({ users }) {
                                 ))}
                               </SelectContent>
                             </Select>
+                          )}
+                          {!isSelf && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => handleResetPasskeys(u)}
+                            >
+                              {resettingPasskeys === u.id ? "Resetting…" : "Reset second factors"}
+                            </Button>
                           )}
                           {/* Disabled buttons drop pointer events, so the wrapper carries the tooltip. */}
                           <span

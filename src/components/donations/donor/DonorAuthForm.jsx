@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { MfaSignInChallenge } from "@/components/account/MfaSignInChallenge";
+import { PasskeyStepUpChallenge } from "@/components/auth/PasskeyStepUpChallenge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,6 +41,9 @@ export function DonorAuthForm({ mode = "login", queryError = null }) {
     signInWithGoogle,
     signInWithPasskey,
     sendVerificationEmail,
+    passkeyStepUpRequired,
+    passkeyStepUpPending,
+    refreshPasskeyStepUp,
   } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -67,16 +71,26 @@ export function DonorAuthForm({ mode = "login", queryError = null }) {
   }, [queryMessage]);
 
   useEffect(() => {
-    if (!redirectAfterAuth || authLoading || !user) return;
+    if (!redirectAfterAuth || authLoading || !user || passkeyStepUpPending) return;
+    if (passkeyStepUpRequired) return;
     if (!canAccessDonorPortal(userRole)) return;
     router.push("/give/account");
     setRedirectAfterAuth(false);
-  }, [redirectAfterAuth, authLoading, user, userRole, router]);
+  }, [
+    redirectAfterAuth,
+    authLoading,
+    user,
+    userRole,
+    router,
+    passkeyStepUpPending,
+    passkeyStepUpRequired,
+  ]);
 
   useEffect(() => {
-    if (authLoading || !user || !canAccessDonorPortal(userRole)) return;
+    if (authLoading || !user || passkeyStepUpPending || passkeyStepUpRequired) return;
+    if (!canAccessDonorPortal(userRole)) return;
     router.replace("/give/account");
-  }, [authLoading, user, userRole, router]);
+  }, [authLoading, user, userRole, router, passkeyStepUpPending, passkeyStepUpRequired]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -155,9 +169,26 @@ export function DonorAuthForm({ mode = "login", queryError = null }) {
     return (
       <MfaSignInChallenge
         resolver={mfaResolver}
-        onSuccess={() => setRedirectAfterAuth(true)}
+        onSuccess={async () => {
+          const { getFirebaseAuth } = await import("@/lib/firebase/auth");
+          const current = getFirebaseAuth().currentUser;
+          if (current) await refreshPasskeyStepUp(current);
+          setRedirectAfterAuth(true);
+        }}
         onCancel={() => {
           setMfaResolver(null);
+          setError(null);
+        }}
+      />
+    );
+  }
+
+  if (user && passkeyStepUpRequired) {
+    return (
+      <PasskeyStepUpChallenge
+        onSuccess={() => setRedirectAfterAuth(true)}
+        onCancel={() => {
+          setRedirectAfterAuth(false);
           setError(null);
         }}
       />

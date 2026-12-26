@@ -3,6 +3,7 @@ import "server-only";
 import { canAccessDonorPortal } from "@/lib/auth/roles";
 import { getFirebaseAdminFirestore } from "@/lib/firebase/admin";
 import { COLLECTIONS } from "@/lib/firestore/paths";
+import { assertPasskeyStepUp } from "@/lib/webauthn/step-up.server";
 
 export async function requireDonorPortalAccess(uid) {
   const db = getFirebaseAdminFirestore();
@@ -33,6 +34,7 @@ export async function getDonorPortalUserFromRequest(request) {
   const { verifyFirebaseIdToken } = await import("@/lib/firebase/admin-auth");
   const decoded = await verifyFirebaseIdToken(idToken);
   const result = await requireDonorPortalAccess(decoded.uid);
+  await assertPasskeyStepUp(decoded);
   return { decoded, ...result };
 }
 

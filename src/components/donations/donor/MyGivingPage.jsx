@@ -11,6 +11,7 @@ import {
 } from "firebase/firestore";
 
 import { PasskeysSection } from "@/components/account/PasskeysSection";
+import { TotpSection } from "@/components/account/TotpSection";
 import { SecuritySection } from "@/components/account/SecuritySection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -253,7 +254,8 @@ function SubscriptionCard({ subscription, getIdToken, onUpdated }) {
 
 export function MyGivingPage() {
   const router = useRouter();
-  const { user, userRole, loading: authLoading, logOut } = useAuth();
+  const { user, userRole, loading: authLoading, logOut, passkeyStepUpRequired, passkeyStepUpPending } =
+    useAuth();
   const [donations, setDonations] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
   const [donationsLoading, setDonationsLoading] = useState(true);
@@ -282,8 +284,8 @@ export function MyGivingPage() {
   }, [getIdToken]);
 
   useEffect(() => {
-    if (authLoading) return;
-    if (!user || !canAccessDonorPortal(userRole)) {
+    if (authLoading || passkeyStepUpPending) return;
+    if (!user || passkeyStepUpRequired || !canAccessDonorPortal(userRole)) {
       router.replace("/give/account/login");
       return;
     }
@@ -362,7 +364,7 @@ export function MyGivingPage() {
       cancelled = true;
       cleanup?.();
     };
-  }, [authLoading, user, userRole, router, syncSubscriptions]);
+  }, [authLoading, user, userRole, router, syncSubscriptions, passkeyStepUpPending, passkeyStepUpRequired]);
 
   const activeSubscriptions = useMemo(
     () =>
@@ -486,6 +488,7 @@ export function MyGivingPage() {
             <SecuritySection />
           </div>
           <PasskeysSection />
+          <TotpSection />
         </section>
       </div>
     </div>
