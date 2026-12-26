@@ -10,6 +10,7 @@ import {
 } from "@/lib/oauth/cookie";
 import { createAuthorizationCode } from "@/lib/oauth/codes";
 import { buildOAuthRedirectUrl } from "@/lib/oauth/validate";
+import { assertPasskeyStepUp } from "@/lib/webauthn/step-up.server";
 
 export const runtime = "nodejs";
 
@@ -26,6 +27,12 @@ export async function POST(request) {
 
     const idToken = authHeader.slice(7);
     const decoded = await verifyFirebaseIdToken(idToken);
+    try {
+      await assertPasskeyStepUp(decoded);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "passkey_step_up_required";
+      return NextResponse.json({ error: message }, { status: err?.status ?? 403 });
+    }
 
     const cookieStore = await cookies();
     const raw = cookieStore.get(MCP_OAUTH_COOKIE_NAME)?.value;

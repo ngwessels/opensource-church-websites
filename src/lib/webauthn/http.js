@@ -7,6 +7,7 @@ import { getSiteConfigServer } from "@/lib/firestore/server";
 
 import { createWebAuthnService } from "./service.js";
 import { createFirestoreWebAuthnStore } from "./store.server.js";
+import { assertPasskeyStepUp } from "./step-up.server.js";
 
 export function webAuthnJsonError(err) {
   const message = err instanceof Error ? err.message : "webauthn_failed";
@@ -19,16 +20,26 @@ export function webAuthnJsonError(err) {
   return NextResponse.json({ error: message }, { status });
 }
 
-export async function getSignedInUserFromRequest(request) {
+export async function getSignedInUserFromRequest(request, { requireStepUp = true } = {}) {
   const authHeader = request.headers.get("authorization");
   if (!authHeader?.startsWith("Bearer ")) {
     throw Object.assign(new Error("Unauthenticated"), { status: 401 });
   }
+  let decoded;
   try {
-    return await verifyFirebaseIdToken(authHeader.slice(7));
+    decoded = await verifyFirebaseIdToken(authHeader.slice(7));
   } catch {
     throw Object.assign(new Error("Unauthenticated"), { status: 401 });
   }
+  if (requireStepUp) {
+    try {
+      await assertPasskeyStepUp(decoded);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "passkey_step_up_required";
+      throw Object.assign(new Error(message), { status: err?.status ?? 403 });
+    }
+  }
+  return decoded;
 }
 
 export async function loadWebAuthnContext() {

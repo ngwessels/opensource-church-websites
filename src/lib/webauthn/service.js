@@ -60,6 +60,38 @@ export function createWebAuthnService(deps) {
     },
 
     /**
+     * Second-factor assertion for an already signed-in user. Unlike primary
+     * login, allowCredentials is scoped to this account.
+     *
+     * @param {object} input
+     */
+    async createStepUpOptions(input) {
+      const rp = rpFromRequest(input.request, input.siteConfig);
+      const existing = await deps.store.listCredentialsByUid(input.uid);
+      if (existing.length === 0) {
+        throw Object.assign(new Error("passkey_step_up_not_required"), { status: 400 });
+      }
+      const challenge = await issueChallenge(deps.store, {
+        type: "step-up",
+        rpId: rp.rpId,
+        origin: rp.origin,
+        uid: input.uid,
+        now,
+      });
+      return {
+        challenge: challenge.challenge,
+        rpId: rp.rpId,
+        timeout: 300000,
+        userVerification: "preferred",
+        allowCredentials: existing.map((item) => ({
+          type: "public-key",
+          id: item.credentialId,
+          transports: item.transports ?? [],
+        })),
+      };
+    },
+
+    /**
      * @param {object} input
      */
     async verifyLogin(input) {
@@ -78,6 +110,49 @@ export function createWebAuthnService(deps) {
       const stored = await deps.store.getCredential(credentialId);
       if (!stored) {
         throw Object.assign(new Error("credential_unknown"), { status: 401 });
+      }
+
+      const verified = verifyAssertion({
+        authenticatorData: body.response?.authenticatorData ?? body.authenticatorData,
+        clientDataJSON: body.response?.clientDataJSON ?? body.clientDataJSON,
+        signature: body.response?.signature ?? body.signature,
+        expectedChallenge: challengeValue,
+        rp,
+        credential: stored,
+        runtime,
+      });
+
+      await deps.store.updateCredential(credentialId, {
+        signCount: verified.signCount,
+        lastUsedAt: new Date(now()).toISOString(),
+      });
+
+      return { uid: stored.uid, credentialId };
+    },
+
+    /**
+     * @param {object} input
+     */
+    async verifyStepUp(input) {
+      const rp = rpFromRequest(input.request, input.siteConfig);
+      const body = input.body ?? {};
+      const challengeValue = extractChallenge(body);
+      await consumeChallenge(deps.store, {
+        challenge: challengeValue,
+        type: "step-up",
+        rpId: rp.rpId,
+        origin: rp.origin,
+        uid: input.uid,
+        now,
+      });
+
+      const credentialId = credentialIdFromBody(body);
+      const stored = await deps.store.getCredential(credentialId);
+      if (!stored) {
+        throw Object.assign(new Error("credential_unknown"), { status: 401 });
+      }
+      if (stored.uid !== input.uid) {
+        throw Object.assign(new Error("credential_forbidden"), { status: 403 });
       }
 
       const verified = verifyAssertion({

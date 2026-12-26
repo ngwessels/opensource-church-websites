@@ -12,6 +12,7 @@ import { getSiteBaseUrl } from "@/lib/seo/site-url";
 import { buildUserProfileData } from "@/lib/site/bootstrap-data";
 import { isFounderUserServer } from "@/lib/site/founder.server";
 import { COLLECTIONS, SITE_CONFIG_ID } from "@/lib/firestore/paths";
+import { getStepUpController } from "@/lib/webauthn/step-up.server";
 
 export const runtime = "nodejs";
 
@@ -145,6 +146,41 @@ export async function PATCH(request) {
 
     const body = await request.json();
     const uid = typeof body?.uid === "string" ? body.uid.trim() : "";
+
+    if (body?.resetPasskeys === true) {
+      if (!uid) {
+        return NextResponse.json({ error: "uid is required" }, { status: 400 });
+      }
+      if (uid === adminUser.uid) {
+        return NextResponse.json(
+          { error: "Ask another admin to reset your passkeys, or use a recovery code." },
+          { status: 400 },
+        );
+      }
+      const db = getFirebaseAdminFirestore();
+      if (!db) {
+        return NextResponse.json({ error: "Firebase Admin is not configured" }, { status: 503 });
+      }
+      const userRef = db.collection(COLLECTIONS.users).doc(uid);
+      const userSnap = await userRef.get();
+      if (!userSnap.exists) {
+        return NextResponse.json({ error: "User not found" }, { status: 404 });
+      }
+      const before = { id: uid, ...userSnap.data() };
+      const result = await getStepUpController().resetUser(uid);
+      const afterSnap = await userRef.get();
+      await recordAuditEvent({
+        action: "update",
+        actor,
+        source: "api",
+        resource: { type: "user", id: uid, apiRoute: "/api/admin/users" },
+        summary: "Reset passkeys and security keys",
+        before,
+        after: { id: uid, ...afterSnap.data() },
+      });
+      return NextResponse.json({ uid, resetPasskeys: true, revoked: result.revoked });
+    }
+
     const requestedRole = normalizeUserRole(body?.role);
     const role = body?.role === "admin" || body?.role === "finance" || body?.role === "member"
       ? requestedRole

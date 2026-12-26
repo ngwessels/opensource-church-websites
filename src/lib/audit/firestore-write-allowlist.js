@@ -60,6 +60,10 @@ export const UNAUDITED_FIRESTORE_WRITE_ALLOWLIST = {
     "Pattern match is a hash update, not a Firestore write.",
   "src/lib/webauthn/store.server.js":
     "Internal: WebAuthn credential and single-use challenge records, not CMS content.",
+  "src/lib/webauthn/step-up-store.server.js":
+    "Internal: passkey step-up sessions, login grants, and recovery-code hashes, not CMS content.",
+  "src/lib/webauthn/step-up.js":
+    "Pattern match is a hash update, not a Firestore write.",
   "src/lib/webauthn/cbor.js":
     "Pattern match is a Map, not a Firestore write.",
   "src/lib/webauthn/cose.js":

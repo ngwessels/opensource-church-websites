@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { MfaSignInChallenge } from "@/components/account/MfaSignInChallenge";
+import { PasskeyStepUpChallenge } from "@/components/auth/PasskeyStepUpChallenge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,6 +42,9 @@ export function SignInForm({
     signUpWithEmail,
     signInWithGoogle,
     signInWithPasskey,
+    passkeyStepUpRequired,
+    passkeyStepUpPending,
+    refreshPasskeyStepUp,
   } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -71,7 +75,8 @@ export function SignInForm({
   const immediateRedirect = authRedirectMode === "immediate";
 
   useEffect(() => {
-    if (!redirectAfterAuth || authLoading || !user) return;
+    if (!redirectAfterAuth || authLoading || !user || passkeyStepUpPending) return;
+    if (passkeyStepUpRequired) return;
     const destination =
       redirectTo === "/builder/edit" ? getBuilderHomeHref(userRole) : redirectTo;
     if (redirectTo === "/builder/edit" && userRole == null) return;
@@ -89,15 +94,26 @@ export function SignInForm({
     router,
     redirectTo,
     immediateRedirect,
+    passkeyStepUpPending,
+    passkeyStepUpRequired,
   ]);
 
   useEffect(() => {
-    if (!immediateRedirect || authLoading || !user) return;
+    if (!immediateRedirect || authLoading || !user || passkeyStepUpPending) return;
+    if (passkeyStepUpRequired) return;
     const destination =
       redirectTo === "/builder/edit" ? getBuilderHomeHref(userRole) : redirectTo;
     if (redirectTo === "/builder/edit" && userRole == null) return;
     window.location.replace(destination);
-  }, [immediateRedirect, authLoading, user, userRole, redirectTo]);
+  }, [
+    immediateRedirect,
+    authLoading,
+    user,
+    userRole,
+    redirectTo,
+    passkeyStepUpPending,
+    passkeyStepUpRequired,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
@@ -181,7 +197,10 @@ export function SignInForm({
     }
   }
 
-  function handleMfaSuccess() {
+  async function handleMfaSuccess() {
+    const { getFirebaseAuth } = await import("@/lib/firebase/auth");
+    const current = getFirebaseAuth().currentUser;
+    if (current) await refreshPasskeyStepUp(current);
     setRedirectAfterAuth(true);
   }
 
@@ -207,6 +226,18 @@ export function SignInForm({
         resolver={mfaResolver}
         onSuccess={handleMfaSuccess}
         onCancel={handleMfaCancel}
+      />
+    );
+  }
+
+  if (user && passkeyStepUpRequired) {
+    return (
+      <PasskeyStepUpChallenge
+        onSuccess={() => setRedirectAfterAuth(true)}
+        onCancel={() => {
+          setRedirectAfterAuth(false);
+          setError(null);
+        }}
       />
     );
   }

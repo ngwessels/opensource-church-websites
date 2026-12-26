@@ -5,6 +5,7 @@ import {
   loadWebAuthnContext,
   webAuthnJsonError,
 } from "@/lib/webauthn/http";
+import { getStepUpController } from "@/lib/webauthn/step-up.server";
 
 export const runtime = "nodejs";
 
@@ -19,7 +20,18 @@ export async function POST(request) {
       uid: user.uid,
       body,
     });
-    return NextResponse.json({ credential });
+    const controller = getStepUpController();
+    await controller.syncRequiredFlag(user.uid);
+    await controller.recordSession({
+      uid: user.uid,
+      authTime: user.auth_time,
+      method: "passkey-register",
+    });
+    const recovery = await controller.ensureRecoveryCodes(user.uid);
+    return NextResponse.json({
+      credential,
+      recoveryCodes: recovery.created ? recovery.codes : null,
+    });
   } catch (err) {
     return webAuthnJsonError(err);
   }

@@ -45,6 +45,15 @@ export function formatWebAuthnClientError(error) {
   if (message === "challenge_invalid") {
     return "That passkey prompt expired. Try again.";
   }
+  if (message.includes("passkey_step_up_required")) {
+    return "Confirm your passkey or security key to continue.";
+  }
+  if (message === "recovery_code_invalid") {
+    return "That recovery code is not valid. Try another unused code.";
+  }
+  if (message === "grant_invalid" || message === "grant_missing" || message === "grant_user_mismatch") {
+    return "Passkey sign-in expired. Try again.";
+  }
   if (message === "mldsa_runtime_unavailable") {
     return "This server cannot verify that post-quantum security key yet. Use another sign-in method.";
   }
@@ -77,12 +86,19 @@ export function base64UrlToBuffer(value) {
  * @param {object} options
  */
 export function publicKeyCredentialRequestOptions(options) {
-  return {
+  const request = {
     challenge: base64UrlToBuffer(options.challenge),
     rpId: options.rpId,
     timeout: options.timeout ?? 300000,
     userVerification: options.userVerification ?? "preferred",
   };
+  if (Array.isArray(options.allowCredentials) && options.allowCredentials.length > 0) {
+    request.allowCredentials = options.allowCredentials.map((item) => ({
+      ...item,
+      id: base64UrlToBuffer(item.id),
+    }));
+  }
+  return request;
 }
 
 /**
@@ -176,6 +192,112 @@ export async function signInWithPasskey() {
     }),
   );
   return verified;
+}
+
+/**
+ * @param {string} idToken
+ */
+export async function getPasskeyStepUpStatus(idToken) {
+  return readJson(
+    await fetch("/api/auth/webauthn/step-up/status", {
+      headers: { Authorization: `Bearer ${idToken}` },
+    }),
+  );
+}
+
+/**
+ * @param {string} idToken
+ * @param {string} stepUpGrant
+ */
+export async function completePasskeyLoginGrant(idToken, stepUpGrant) {
+  return readJson(
+    await fetch("/api/auth/webauthn/step-up/complete", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ stepUpGrant }),
+    }),
+  );
+}
+
+/**
+ * @param {string} idToken
+ */
+export async function completePasskeyStepUp(idToken) {
+  if (!isWebAuthnSupported()) {
+    throw Object.assign(new Error("webauthn_unsupported"), { name: "NotSupportedError" });
+  }
+  const options = await readJson(
+    await fetch("/api/auth/webauthn/step-up/options", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${idToken}` },
+    }),
+  );
+  const credential = await navigator.credentials.get({
+    publicKey: publicKeyCredentialRequestOptions(options),
+  });
+  if (!credential) {
+    throw Object.assign(new Error("cancelled"), { name: "NotAllowedError" });
+  }
+  return readJson(
+    await fetch("/api/auth/webauthn/step-up/verify", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        challenge: options.challenge,
+        ...serializeAssertion(credential),
+      }),
+    }),
+  );
+}
+
+/**
+ * @param {string} idToken
+ * @param {string} code
+ */
+export async function completePasskeyRecovery(idToken, code) {
+  return readJson(
+    await fetch("/api/auth/webauthn/step-up/recovery", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ code }),
+    }),
+  );
+}
+
+/**
+ * @param {string} idToken
+ */
+export async function regeneratePasskeyRecoveryCodes(idToken) {
+  return readJson(
+    await fetch("/api/auth/webauthn/step-up/recovery", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ action: "regenerate" }),
+    }),
+  );
+}
+
+/**
+ * @param {string} idToken
+ */
+export async function getPasskeyRecoveryStatus(idToken) {
+  return readJson(
+    await fetch("/api/auth/webauthn/step-up/recovery", {
+      headers: { Authorization: `Bearer ${idToken}` },
+    }),
+  );
 }
 
 /**

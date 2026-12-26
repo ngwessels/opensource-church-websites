@@ -10,12 +10,23 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
+    // When a user has registered a passkey or security key, a raw Firebase ID
+    // token from email/password or Google is not enough. The session must have
+    // a matching step-up record bound to this token's auth_time.
+    function passkeyStepUpOk() {
+      return isSignedIn()
+        && (
+          userDoc().data.get('webauthnRequired', false) != true
+          || exists(/databases/$(database)/documents/webauthnSessions/$(request.auth.uid)/auths/$(string(request.auth.token.auth_time)))
+        );
+    }
+
     function isAdmin() {
-      return isSignedIn() && userDoc().data.role == 'admin';
+      return isSignedIn() && userDoc().data.role == 'admin' && passkeyStepUpOk();
     }
 
     function isFinance() {
-      return isSignedIn() && userDoc().data.role == 'finance';
+      return isSignedIn() && userDoc().data.role == 'finance' && passkeyStepUpOk();
     }
 
     function canManageDonations() {
@@ -23,7 +34,7 @@ service cloud.firestore {
     }
 
     function isDonor() {
-      return isSignedIn() && userDoc().data.role == 'donor';
+      return isSignedIn() && userDoc().data.role == 'donor' && passkeyStepUpOk();
     }
 
     function isDonationOwner() {
@@ -41,7 +52,7 @@ service cloud.firestore {
     }
 
     match /users/{uid}/mcpConnections/{connectionId} {
-      allow read, write: if isSignedIn() && request.auth.uid == uid;
+      allow read, write: if isSignedIn() && request.auth.uid == uid && passkeyStepUpOk();
     }
 
     match /site/{docId} {
@@ -134,6 +145,22 @@ service cloud.firestore {
     }
 
     match /webauthnChallenges/{challengeId} {
+      allow read, write: if false;
+    }
+
+    match /webauthnSessions/{uid} {
+      allow read, write: if false;
+
+      match /auths/{authTime} {
+        allow read, write: if false;
+      }
+    }
+
+    match /webauthnStepUpGrants/{grantId} {
+      allow read, write: if false;
+    }
+
+    match /webauthnRecovery/{uid} {
       allow read, write: if false;
     }
 

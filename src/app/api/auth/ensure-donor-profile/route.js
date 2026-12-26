@@ -6,6 +6,7 @@ import {
   DonorSignupNotAllowedError,
   ensureDonorProfileServer,
 } from "@/lib/site/donor-bootstrap.server";
+import { syncPasskeyRequiredFlag } from "@/lib/webauthn/step-up.server";
 
 export const runtime = "nodejs";
 
@@ -22,6 +23,11 @@ export async function POST(request) {
 
     const idToken = authHeader.slice(7);
     const decoded = await verifyFirebaseIdToken(idToken);
+    try {
+      await syncPasskeyRequiredFlag(decoded.uid);
+    } catch (syncErr) {
+      console.warn("[auth/ensure-donor-profile] passkey flag sync skipped", syncErr);
+    }
 
     const result = await ensureDonorProfileServer({
       uid: decoded.uid,

@@ -26,6 +26,9 @@ export const COLLECTIONS = {
   auditEvents: "auditEvents",
   webauthnCredentials: "webauthnCredentials",
   webauthnChallenges: "webauthnChallenges",
+  webauthnSessions: "webauthnSessions",
+  webauthnStepUpGrants: "webauthnStepUpGrants",
+  webauthnRecovery: "webauthnRecovery",
 };
 
 export const AUDIT_SNAPSHOTS_SUBCOLLECTION = "snapshots";

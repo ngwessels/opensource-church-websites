@@ -9,7 +9,9 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/useAuth";
 import {
   formatWebAuthnClientError,
+  getPasskeyRecoveryStatus,
   listPasskeys,
+  regeneratePasskeyRecoveryCodes,
   registerPasskey,
   revokePasskey,
 } from "@/lib/webauthn/browser";
@@ -30,12 +32,20 @@ export function PasskeysSection() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
+  const [recoveryCodes, setRecoveryCodes] = useState(null);
+  const [recoveryRemaining, setRecoveryRemaining] = useState(null);
 
   const refresh = useCallback(async () => {
     if (!user) return;
     const token = await user.getIdToken();
     const data = await listPasskeys(token);
     setCredentials(data.credentials ?? []);
+    if ((data.credentials ?? []).length > 0) {
+      const recovery = await getPasskeyRecoveryStatus(token);
+      setRecoveryRemaining(recovery.remaining ?? 0);
+    } else {
+      setRecoveryRemaining(null);
+    }
   }, [user]);
 
   useEffect(() => {
@@ -65,10 +75,13 @@ export function PasskeysSection() {
     setMessage(null);
     try {
       const token = await user.getIdToken();
-      await registerPasskey(token, label.trim() || "Passkey");
+      const result = await registerPasskey(token, label.trim() || "Passkey");
       setLabel("");
+      if (Array.isArray(result.recoveryCodes) && result.recoveryCodes.length > 0) {
+        setRecoveryCodes(result.recoveryCodes);
+      }
       await refresh();
-      setMessage("Passkey or security key added.");
+      setMessage("Passkey or security key added. Email and Google sign-in now require this second factor.");
     } catch (err) {
       setError(formatWebAuthnClientError(err));
     } finally {
@@ -98,8 +111,10 @@ export function PasskeysSection() {
       <CardHeader>
         <CardTitle>Passkeys and security keys</CardTitle>
         <CardDescription>
-          Optional sign-in with a synced passkey (Apple, Google, 1Password, and similar) or a
-          hardware security key such as a YubiKey. Email and Google sign-in stay available.
+          Register a synced passkey (Apple, Google, 1Password, and similar) or a hardware security
+          key such as a YubiKey. After the first key is added, email/password and Google sign-in
+          must confirm a registered key. Direct passkey sign-in still works on its own. Add a spare
+          key and store the recovery codes so a lost YubiKey does not lock the account.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -149,6 +164,54 @@ export function PasskeysSection() {
             {submitting ? "Waiting for device…" : "Add a passkey or security key"}
           </Button>
         </form>
+
+        {credentials.length > 0 && (
+          <div className="space-y-3 rounded-lg border border-border p-3">
+            <p className="text-sm text-foreground">
+              Recovery codes remaining: {recoveryRemaining ?? "…"}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Use a recovery code at sign-in if every registered key is unavailable. Another admin
+              can also reset this account&apos;s keys from Admin → Users.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={submitting || !user}
+              onClick={async () => {
+                if (!user) return;
+                setSubmitting(true);
+                setError(null);
+                try {
+                  const token = await user.getIdToken();
+                  const result = await regeneratePasskeyRecoveryCodes(token);
+                  setRecoveryCodes(result.codes ?? []);
+                  setRecoveryRemaining(result.remaining ?? result.codes?.length ?? 0);
+                  setMessage("New recovery codes generated. Store them somewhere safe.");
+                } catch (err) {
+                  setError(formatWebAuthnClientError(err));
+                } finally {
+                  setSubmitting(false);
+                }
+              }}
+            >
+              Generate new recovery codes
+            </Button>
+          </div>
+        )}
+
+        {recoveryCodes?.length > 0 && (
+          <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+            <p className="text-sm font-medium text-amber-950">
+              Save these recovery codes now. They are shown only once.
+            </p>
+            <ul className="grid gap-1 font-mono text-sm text-amber-950">
+              {recoveryCodes.map((code) => (
+                <li key={code}>{code}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {message && <p className="text-sm text-green-700">{message}</p>}
         {error && <p className="text-sm text-destructive">{error}</p>}
