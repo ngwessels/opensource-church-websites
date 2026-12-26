@@ -29,6 +29,7 @@ export const COLLECTIONS = {
   webauthnSessions: "webauthnSessions",
   webauthnStepUpGrants: "webauthnStepUpGrants",
   webauthnRecovery: "webauthnRecovery",
+  totpSecrets: "totpSecrets",
 };
 
 export const AUDIT_SNAPSHOTS_SUBCOLLECTION = "snapshots";

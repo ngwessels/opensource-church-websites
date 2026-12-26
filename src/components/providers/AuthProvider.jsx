@@ -63,6 +63,7 @@ export function AuthProvider({ children }) {
   const [authError, setAuthError] = useState(null);
   const [passkeyStepUpRequired, setPasskeyStepUpRequired] = useState(false);
   const [passkeyStepUpPending, setPasskeyStepUpPending] = useState(false);
+  const [secondFactorMethods, setSecondFactorMethods] = useState({ passkey: false, totp: false });
   // null until client mount — avoids SSR/client env mismatch hydration errors
   const [configured, setConfigured] = useState(null);
 
@@ -70,6 +71,7 @@ export function AuthProvider({ children }) {
     if (!nextUser) {
       setPasskeyStepUpRequired(false);
       setPasskeyStepUpPending(false);
+      setSecondFactorMethods({ passkey: false, totp: false });
       return { required: false, satisfied: true };
     }
     setPasskeyStepUpPending(true);
@@ -79,10 +81,15 @@ export function AuthProvider({ children }) {
       const status = await getPasskeyStepUpStatus(token);
       const required = status?.required === true && status?.satisfied !== true;
       setPasskeyStepUpRequired(required);
+      setSecondFactorMethods({
+        passkey: status?.methods?.passkey === true || status?.credentialCount > 0,
+        totp: status?.methods?.totp === true || status?.totpEnabled === true,
+      });
       return status;
     } catch (err) {
       console.warn("[auth] passkey step-up status failed", err);
       setPasskeyStepUpRequired(true);
+      setSecondFactorMethods({ passkey: true, totp: true });
       return { required: true, satisfied: false };
     } finally {
       setPasskeyStepUpPending(false);
@@ -158,6 +165,7 @@ export function AuthProvider({ children }) {
           setUser(null);
           setPasskeyStepUpRequired(false);
           setPasskeyStepUpPending(false);
+          setSecondFactorMethods({ passkey: false, totp: false });
           setLoading(false);
         }
       });
@@ -218,6 +226,7 @@ export function AuthProvider({ children }) {
     setUserRole(null);
     setPasskeyStepUpRequired(false);
     setPasskeyStepUpPending(false);
+    setSecondFactorMethods({ passkey: false, totp: false });
     await signOut(getFirebaseAuth());
   }, []);
 
@@ -238,6 +247,16 @@ export function AuthProvider({ children }) {
     const token = await auth.currentUser.getIdToken();
     const { completePasskeyRecovery: runRecovery } = await import("@/lib/webauthn/browser");
     await runRecovery(token, code);
+    setPasskeyStepUpRequired(false);
+  }, []);
+
+  const completeTotpStepUp = useCallback(async (code) => {
+    const { getFirebaseAuth } = await import("@/lib/firebase/auth");
+    const auth = getFirebaseAuth();
+    if (!auth.currentUser) throw new Error("Not signed in.");
+    const token = await auth.currentUser.getIdToken();
+    const { completeTotpStepUp: runTotp } = await import("@/lib/totp/browser");
+    await runTotp(token, code);
     setPasskeyStepUpRequired(false);
   }, []);
 
@@ -280,6 +299,7 @@ export function AuthProvider({ children }) {
       authError,
       passkeyStepUpRequired,
       passkeyStepUpPending,
+      secondFactorMethods,
       clearAuthError,
       signInWithEmail,
       signUpWithEmail,
@@ -287,6 +307,7 @@ export function AuthProvider({ children }) {
       signInWithPasskey,
       completePasskeyStepUp,
       completePasskeyRecovery,
+      completeTotpStepUp,
       refreshPasskeyStepUp,
       logOut,
       sendPasswordReset,
@@ -302,6 +323,7 @@ export function AuthProvider({ children }) {
       authError,
       passkeyStepUpRequired,
       passkeyStepUpPending,
+      secondFactorMethods,
       clearAuthError,
       signInWithEmail,
       signUpWithEmail,
@@ -309,6 +331,7 @@ export function AuthProvider({ children }) {
       signInWithPasskey,
       completePasskeyStepUp,
       completePasskeyRecovery,
+      completeTotpStepUp,
       refreshPasskeyStepUp,
       logOut,
       sendPasswordReset,

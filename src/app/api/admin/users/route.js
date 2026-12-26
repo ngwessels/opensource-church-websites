@@ -153,7 +153,7 @@ export async function PATCH(request) {
       }
       if (uid === adminUser.uid) {
         return NextResponse.json(
-          { error: "Ask another admin to reset your passkeys, or use a recovery code." },
+          { error: "Ask another admin to reset your second factors, or use a recovery code." },
           { status: 400 },
         );
       }
@@ -174,7 +174,7 @@ export async function PATCH(request) {
         actor,
         source: "api",
         resource: { type: "user", id: uid, apiRoute: "/api/admin/users" },
-        summary: "Reset passkeys and security keys",
+        summary: "Reset passkeys, security keys, and authenticator app",
         before,
         after: { id: uid, ...afterSnap.data() },
       });

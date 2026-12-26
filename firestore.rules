@@ -10,13 +10,18 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
-    // When a user has registered a passkey or security key, a raw Firebase ID
-    // token from email/password or Google is not enough. The session must have
-    // a matching step-up record bound to this token's auth_time.
+    // When a user has a passkey, security key, or TOTP enrolled, a raw Firebase
+    // ID token from email/password or Google is not enough. The session must
+    // have a matching step-up record bound to this token's auth_time.
+    function secondFactorRequired() {
+      return userDoc().data.get('secondFactorRequired', false) == true
+        || userDoc().data.get('webauthnRequired', false) == true;
+    }
+
     function passkeyStepUpOk() {
       return isSignedIn()
         && (
-          userDoc().data.get('webauthnRequired', false) != true
+          secondFactorRequired() != true
           || exists(/databases/$(database)/documents/webauthnSessions/$(request.auth.uid)/auths/$(string(request.auth.token.auth_time)))
         );
     }
@@ -161,6 +166,10 @@ service cloud.firestore {
     }
 
     match /webauthnRecovery/{uid} {
+      allow read, write: if false;
+    }
+
+    match /totpSecrets/{uid} {
       allow read, write: if false;
     }
 

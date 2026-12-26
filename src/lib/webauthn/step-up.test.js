@@ -168,7 +168,10 @@ describe("Passkey step-up policy", () => {
       stepUpStore: createMemoryStepUpStore(),
     });
     const status = await controller.getStatus("member-1", 111);
-    assert.deepEqual(status, { required: false, satisfied: true, credentialCount: 0 });
+    assert.equal(status.required, false);
+    assert.equal(status.satisfied, true);
+    assert.equal(status.credentialCount, 0);
+    assert.equal(status.totpEnabled, false);
     await controller.assertSatisfied("member-1", 111);
   });
 });
@@ -328,5 +331,8 @@ describe("Admin reset and rules", () => {
     assert.match(firestore, /passkeyStepUpOk/);
     assert.match(firestore, /webauthnRecovery/);
     assert.match(firestore, /webauthnStepUpGrants/);
+    assert.match(firestore, /totpSecrets/);
+    assert.match(firestore, /secondFactorRequired/);
+    assert.match(storage, /secondFactorRequired/);
   });
 });

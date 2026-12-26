@@ -28,18 +28,20 @@ export function authTimeDocId(authTime) {
 
 /**
  * @param {number} credentialCount
+ * @param {boolean} [totpEnabled]
  */
-export function isPasskeyStepUpRequired(credentialCount) {
-  return Number(credentialCount) > 0;
+export function isPasskeyStepUpRequired(credentialCount, totpEnabled = false) {
+  return Number(credentialCount) > 0 || totpEnabled === true;
 }
 
 /**
  * @param {object} input
  * @param {number} input.credentialCount
+ * @param {boolean} [input.totpEnabled]
  * @param {boolean} input.sessionExists
  */
 export function isPasskeyStepUpSatisfied(input) {
-  if (!isPasskeyStepUpRequired(input.credentialCount)) return true;
+  if (!isPasskeyStepUpRequired(input.credentialCount, input.totpEnabled)) return true;
   return input.sessionExists === true;
 }
 
@@ -153,6 +155,7 @@ export function createMemoryStepUpStore() {
  * @param {object} deps
  * @param {object} deps.credentialStore
  * @param {object} deps.stepUpStore
+ * @param {object} [deps.totpStore]
  * @param {() => number} [deps.now]
  */
 export function createStepUpController(deps) {
@@ -163,11 +166,30 @@ export function createStepUpController(deps) {
     return items.length;
   }
 
-  async function syncRequiredFlag(uid) {
+  async function totpEnabled(uid) {
+    if (!deps.totpStore) return false;
+    const record = await deps.totpStore.get(uid);
+    return record?.enabled === true;
+  }
+
+  async function factorState(uid) {
     const count = await credentialCount(uid);
-    const required = isPasskeyStepUpRequired(count);
-    await deps.stepUpStore.setRequiredFlag(uid, required);
-    return { count, required };
+    const totp = await totpEnabled(uid);
+    return {
+      count,
+      totpEnabled: totp,
+      required: isPasskeyStepUpRequired(count, totp),
+      methods: {
+        passkey: count > 0,
+        totp,
+      },
+    };
+  }
+
+  async function syncRequiredFlag(uid) {
+    const state = await factorState(uid);
+    await deps.stepUpStore.setRequiredFlag(uid, state.required);
+    return state;
   }
 
   return {
@@ -178,15 +200,23 @@ export function createStepUpController(deps) {
      * @param {unknown} authTime
      */
     async getStatus(uid, authTime) {
-      const { count, required } = await syncRequiredFlag(uid);
-      if (!required) {
-        return { required: false, satisfied: true, credentialCount: count };
+      const state = await syncRequiredFlag(uid);
+      if (!state.required) {
+        return {
+          required: false,
+          satisfied: true,
+          credentialCount: state.count,
+          totpEnabled: state.totpEnabled,
+          methods: state.methods,
+        };
       }
       const session = await deps.stepUpStore.getSession(uid, authTime);
       return {
         required: true,
         satisfied: Boolean(session),
-        credentialCount: count,
+        credentialCount: state.count,
+        totpEnabled: state.totpEnabled,
+        methods: state.methods,
       };
     },
 
@@ -337,10 +367,26 @@ export function createStepUpController(deps) {
       for (const item of credentials) {
         await deps.credentialStore.deleteCredential(item.credentialId);
       }
+      if (deps.totpStore) {
+        await deps.totpStore.delete(uid);
+      }
       await deps.stepUpStore.deleteRecovery(uid);
       await deps.stepUpStore.deleteSessionsForUid(uid);
       await deps.stepUpStore.setRequiredFlag(uid, false);
       return { revoked: credentials.length };
+    },
+
+    /**
+     * Drop recovery codes and the required flag when no second factor remains.
+     *
+     * @param {string} uid
+     */
+    async clearIfNoFactorsRemain(uid) {
+      const state = await syncRequiredFlag(uid);
+      if (!state.required) {
+        await this.resetUser(uid);
+      }
+      return state;
     },
   };
 }

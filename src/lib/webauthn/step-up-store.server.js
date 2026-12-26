@@ -78,16 +78,26 @@ export function createFirestoreStepUpStore() {
       const ref = db.collection(COLLECTIONS.users).doc(uid);
       const snap = await ref.get();
       if (!snap.exists) return;
-      if (snap.data()?.webauthnRequired === required) return;
+      const next = required === true;
+      if (
+        snap.data()?.webauthnRequired === next &&
+        snap.data()?.secondFactorRequired === next
+      ) {
+        return;
+      }
       await ref.update({
-        webauthnRequired: required === true,
+        webauthnRequired: next,
+        secondFactorRequired: next,
         updatedAt: new Date().toISOString(),
       });
     },
     async getRequiredFlag(uid) {
       const db = dbOrThrow();
       const snap = await db.collection(COLLECTIONS.users).doc(uid).get();
-      return snap.exists && snap.data()?.webauthnRequired === true;
+      return (
+        snap.exists &&
+        (snap.data()?.secondFactorRequired === true || snap.data()?.webauthnRequired === true)
+      );
     },
   };
 }

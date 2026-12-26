@@ -11,6 +11,7 @@ import {
 } from "firebase/firestore";
 
 import { PasskeysSection } from "@/components/account/PasskeysSection";
+import { TotpSection } from "@/components/account/TotpSection";
 import { SecuritySection } from "@/components/account/SecuritySection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -487,6 +488,7 @@ export function MyGivingPage() {
             <SecuritySection />
           </div>
           <PasskeysSection />
+          <TotpSection />
         </section>
       </div>
     </div>

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createFirestoreTotpStore } from "@/lib/totp/store.server";
+
 import { createFirestoreWebAuthnStore } from "./store.server.js";
 import { createStepUpController } from "./step-up.js";
 import { createFirestoreStepUpStore } from "./step-up-store.server.js";
@@ -8,6 +10,7 @@ export function getStepUpController() {
   return createStepUpController({
     credentialStore: createFirestoreWebAuthnStore(),
     stepUpStore: createFirestoreStepUpStore(),
+    totpStore: createFirestoreTotpStore(),
   });
 }
 

@@ -112,9 +112,9 @@ export function PasskeysSection() {
         <CardTitle>Passkeys and security keys</CardTitle>
         <CardDescription>
           Register a synced passkey (Apple, Google, 1Password, and similar) or a hardware security
-          key such as a YubiKey. After the first key is added, email/password and Google sign-in
-          must confirm a registered key. Direct passkey sign-in still works on its own. Add a spare
-          key and store the recovery codes so a lost YubiKey does not lock the account.
+          key such as a YubiKey. After a key or authenticator app is added, email/password and
+          Google sign-in must complete that second factor. Direct passkey sign-in still works on
+          its own. Recovery codes are shared with authenticator-app TOTP.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -171,8 +171,9 @@ export function PasskeysSection() {
               Recovery codes remaining: {recoveryRemaining ?? "…"}
             </p>
             <p className="text-xs text-muted-foreground">
-              Use a recovery code at sign-in if every registered key is unavailable. Another admin
-              can also reset this account&apos;s keys from Admin → Users.
+              Use a recovery code at sign-in if every registered key or authenticator is
+              unavailable. Another admin can also reset this account&apos;s second factors from
+              Admin → Users.
             </p>
             <Button
               type="button"

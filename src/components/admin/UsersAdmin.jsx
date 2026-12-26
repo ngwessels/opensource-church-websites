@@ -196,7 +196,7 @@ export function UsersAdmin({ users }) {
     const label = target.displayName || target.email || "this user";
     if (
       !window.confirm(
-        `Reset passkeys and security keys for ${label}? They will be able to sign in with email or Google until they register a key again.`,
+        `Reset passkeys, security keys, and authenticator app for ${label}? They will be able to sign in with email or Google until they enroll a second factor again.`,
       )
     ) {
       return;
@@ -211,17 +211,17 @@ export function UsersAdmin({ users }) {
         body: JSON.stringify({ uid: target.id, resetPasskeys: true }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to reset passkeys");
+      if (!res.ok) throw new Error(data.error || "Failed to reset second factors");
       setStatus({
         type: "success",
-        title: "Passkeys reset",
-        description: `${label} can sign in without a passkey until they register a new one.`,
+        title: "Second factors reset",
+        description: `${label} can sign in without a passkey or authenticator until they enroll again.`,
       });
     } catch (err) {
       setStatus({
         type: "error",
-        title: "Could not reset passkeys",
-        description: err instanceof Error ? err.message : "Failed to reset passkeys",
+        title: "Could not reset second factors",
+        description: err instanceof Error ? err.message : "Failed to reset second factors",
       });
     } finally {
       setResettingPasskeys(null);
@@ -437,7 +437,7 @@ export function UsersAdmin({ users }) {
                               disabled={busy}
                               onClick={() => handleResetPasskeys(u)}
                             >
-                              {resettingPasskeys === u.id ? "Resetting…" : "Reset passkeys"}
+                              {resettingPasskeys === u.id ? "Resetting…" : "Reset second factors"}
                             </Button>
                           )}
                           {/* Disabled buttons drop pointer events, so the wrapper carries the tooltip. */}

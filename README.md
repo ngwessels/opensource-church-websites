@@ -68,7 +68,7 @@ Firebase is where your website stores pages, images, user accounts, and settings
 2. Click **Get started**, then open the **Sign-in method** tab.
 3. Enable **Email/Password**.
 4. Optionally enable **Google** as a second sign-in method.
-5. Passkeys and security keys are documented in [`docs/passkeys.md`](docs/passkeys.md). After a key is registered, email/password and Google sign-in require that second factor. Direct passkey sign-in still uses the existing Firebase session after a verified WebAuthn assertion. Redeploy Firestore and Storage rules after pulling that change.
+5. Passkeys, security keys, and authenticator-app TOTP are documented in [`docs/passkeys.md`](docs/passkeys.md). After a key or authenticator is enrolled, email/password and Google sign-in require that second factor. Direct passkey sign-in still uses the existing Firebase session after a verified WebAuthn assertion. Redeploy Firestore and Storage rules after pulling that change.
 
 ### Create the database (Firestore)
 
